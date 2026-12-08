@@ -1,0 +1,88 @@
+{
+  "stand_in_model_protocol_a": {
+    "n": 20525,
+    "onsets": 319,
+    "prevalence": 0.01554202192448234,
+    "ap": 0.1671634865683686,
+    "ap_ci": [
+      0.13758764263368384,
+      0.2086183045409479
+    ],
+    "ap_over_prevalence": 10.755581698482024,
+    "precision_top1": 0.2634146341463415,
+    "precision_top1_ci": [
+      0.2097560975609756,
+      0.32682926829268294
+    ],
+    "precision_top5": 0.15594541910331383,
+    "precision_top5_ci": [
+      0.13352826510721247,
+      0.1754873294346978
+    ],
+    "at_threshold": {
+      "threshold": 0.7613168977877726,
+      "precision": 0.15579357351509251,
+      "recall": 0.5015673981191222,
+      "f1": 0.23774145616641904,
+      "flagged": 1027
+    }
+  },
+  "repo_cluster_ci": [
+    0.09373044342106898,
+    0.2777320290464546
+  ],
+  "protocol_a_folds": [
+    {
+      "train": 19386,
+      "val": 19384,
+      "val_onsets": 510
+    },
+    {
+      "train": 38770,
+      "val": 19384,
+      "val_onsets": 583
+    },
+    {
+      "train": 58154,
+      "val": 19384,
+      "val_onsets": 664
+    },
+    {
+      "train": 77538,
+      "val": 19384,
+      "val_onsets": 333
+    },
+    {
+      "train": 96922,
+      "val": 19384,
+      "val_onsets": 478
+    }
+  ],
+  "protocol_b_folds": [
+    {
+      "test_repos": 7,
+      "test_runs": 27339,
+      "test_onsets": 757
+    },
+    {
+      "test_repos": 6,
+      "test_runs": 27388,
+      "test_onsets": 759
+    },
+    {
+      "test_repos": 6,
+      "test_runs": 27360,
+      "test_onsets": 341
+    },
+    {
+      "test_repos": 7,
+      "test_runs": 27379,
+      "test_onsets": 862
+    },
+    {
+      "test_repos": 6,
+      "test_runs": 27365,
+      "test_onsets": 1067
+    }
+  ]
+}

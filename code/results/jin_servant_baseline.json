@@ -1,0 +1,35 @@
+{
+  "features": [
+    "log_churn",
+    "log_files"
+  ],
+  "protocol_a": {
+    "test_runs": 20525,
+    "onsets": 319,
+    "prevalence": 0.01554202192448234,
+    "ap": 0.01892075132328406,
+    "ap_ci_by_repository": [
+      0.013331496507708674,
+      0.03029419204693976
+    ],
+    "precision_top1": 0.03414634146341464,
+    "precision_top5": 0.025341130604288498,
+    "their_operating_point_0.5": {
+      "precision": 0.021442495126705652,
+      "recall": 0.1724137931034483,
+      "f1": 0.03814147018030513,
+      "flagged": 2565
+    }
+  },
+  "protocol_b_mean_ap": 0.02843612225909071,
+  "m5_protocol_a": {
+    "ap": 0.1778407396624781,
+    "ap_ci_by_repository": [
+      0.09830676710256395,
+      0.29229582402873094
+    ],
+    "precision_top1": 0.3073170731707317,
+    "precision_top5": 0.1539961013645224
+  },
+  "m5_protocol_b_mean_ap": 0.22716742654115643
+}

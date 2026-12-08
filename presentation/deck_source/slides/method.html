@@ -1,0 +1,57 @@
+<section id="method" data-transition="fade">
+<div class="chrome"><p class="pg"></p><p class="mid">Before the build breaks</p><p></p></div>
+<p class="eyebrow">The method</p>
+<h2>How I solve it</h2>
+<div style="display:grid; grid-template-columns:336px 336px 460px 460px; gap:24px; margin-top:44px; align-items:start;">
+<div class="rise" style="--i:1; display:flex; flex-direction:column; gap:12px; padding:28px 0px;">
+<img class="jelly" style="--i:1; width:96px; height:96px; object-fit:contain;" src="/_blob/2bab41dbaf274a6c020cf0cd6eda6a1e" alt="">
+<p style="font-family:'Outfit',Arial,sans-serif; font-size:26px; font-weight:700;">01</p><div class="rule"></div>
+<h3 style="font-size:40px;">The task</h3>
+<p><b>Binary classification</b></p>
+<p class="small soft">Will this run be the first failure? 1 or 0.</p>
+</div>
+<div class="rise" style="--i:2; display:flex; flex-direction:column; gap:12px; padding:28px 0px;">
+<img class="jelly" style="--i:2; width:96px; height:96px; object-fit:contain;" src="/_blob/9f99439e21baa7087fb3c4b2701973c3" alt="">
+<p style="font-family:'Outfit',Arial,sans-serif; font-size:26px; font-weight:700;">02</p><div class="rule"></div>
+<h3 style="font-size:40px;">The model</h3>
+<p><b>Logistic regression</b></p>
+<p class="formula">p = σ(Xβ)</p>
+<p class="small soft">A probability of failure, not just yes or no.</p>
+</div>
+<div class="frame rise" style="--i:3; display:flex; flex-direction:column; gap:12px; padding:28px;">
+<img class="jelly" style="--i:3; width:96px; height:96px; object-fit:contain;" src="/_blob/6b24a06a4961f0acd1ab1764651b0245" alt="">
+<p style="font-family:'Outfit',Arial,sans-serif; font-size:26px; font-weight:700;">03 · main method</p><div class="rule"></div>
+<h3 style="font-size:40px;">How it learns</h3>
+<p><b>Full-batch gradient descent</b></p>
+<p class="formula">β ← β − α∇J</p>
+<p class="small soft">Many small steps downhill. Class weights and L2 fit in one update.</p>
+</div>
+<div class="rise" style="--i:4; display:flex; flex-direction:column; gap:12px; padding:28px;">
+<img class="jelly" style="--i:4; width:96px; height:96px; object-fit:contain;" src="/_blob/369282f14f9ae0efe8ab9566c243e937" alt="">
+<p style="font-family:'Outfit',Arial,sans-serif; font-size:26px; font-weight:700;">04 · the check</p><div class="rule"></div>
+<h3 style="font-size:40px;">Second route</h3>
+<p><b>Newton-Raphson</b></p>
+<p class="formula" style="font-size:28px;">β ← β + (XᵀWX)⁻¹Xᵀ(y − p)</p>
+<p class="small soft">A few big steps. Both must reach the same β.</p>
+</div>
+</div>
+<div class="rise" style="--i:6; display:flex; gap:40px; margin-top:14px;">
+<div style="width:1360px; display:flex; flex-direction:column; gap:4px;">
+<p style="text-align:center; font-family:'Outfit',Arial,sans-serif; font-size:26px; font-weight:700; color:var(--soft);">My baselines</p>
+<svg aria-label="One stem branches out to the five baselines, M0 to M4" width="1360" height="22" viewBox="0 0 1360 22" xmlns="http://www.w3.org/2000/svg"><path d="M680 0 V10 M132 22 V10 H1228 V22 M406 10 V22 M680 10 V22 M954 10 V22" fill="none" stroke="#4F4F4F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div style="display:flex; gap:10px;">
+<div style="width:264px; background:var(--mist); border-radius:14px; padding:12px 16px; box-sizing:border-box; display:flex; flex-direction:column; gap:2px;"><p style="font-size:24px; font-weight:700; color:var(--soft);">M0</p><p style="font-size:24px;">Always pass</p></div>
+<div style="width:264px; background:var(--mist); border-radius:14px; padding:12px 16px; box-sizing:border-box; display:flex; flex-direction:column; gap:2px;"><p style="font-size:24px; font-weight:700; color:var(--soft);">M1</p><p style="font-size:24px;">Copy last result</p></div>
+<div style="width:264px; background:var(--mist); border-radius:14px; padding:12px 16px; box-sizing:border-box; display:flex; flex-direction:column; gap:2px;"><p style="font-size:24px; font-weight:700; color:var(--soft);">M2</p><p style="font-size:24px;">Random guess</p></div>
+<div style="width:264px; background:var(--mist); border-radius:14px; padding:12px 16px; box-sizing:border-box; display:flex; flex-direction:column; gap:2px;"><p style="font-size:24px; font-weight:700; color:var(--soft);">M3</p><p style="font-size:24px;">Without history</p></div>
+<div style="width:264px; background:var(--mist); border-radius:14px; padding:12px 16px; box-sizing:border-box; display:flex; flex-direction:column; gap:2px;"><p style="font-size:24px; font-weight:700; color:var(--soft);">M4</p><p style="font-size:24px;">Random forest</p></div>
+</div>
+</div>
+<div style="width:264px; display:flex; flex-direction:column; gap:4px;">
+<p style="text-align:center; white-space:nowrap; margin:0px -40px; font-family:'Outfit',Arial,sans-serif; font-size:26px; font-weight:700; color:var(--cobalt);">My final model</p>
+<svg aria-label="A short stem to M5" width="264" height="22" viewBox="0 0 264 22" xmlns="http://www.w3.org/2000/svg"><path d="M132 0 V22" fill="none" stroke="#1F6BFF" stroke-width="3" stroke-linecap="round"/></svg>
+<div style="width:264px; background:var(--cobalt); border-radius:14px; padding:12px 16px; box-sizing:border-box; display:flex; flex-direction:column; gap:2px;"><p style="font-size:24px; font-weight:700; color:#FFFFFF;">M5</p><p style="font-size:24px; color:#FFFFFF;">With history</p></div>
+</div>
+</div>
+<aside>1. THE TASK. This is the whole method on one slide. The task is binary classification: is this run the first failure, 1, or not, 0.<br><br>2. THE MODEL. The model is logistic regression. It gives a probability of failure, not just yes or no, so a team can choose how many alarms it wants.<br><br>3. HOW IT LEARNS. I train it with full-batch gradient descent, the method from class. It handles the class weights and the L2 penalty in one simple update.<br><br>4. THE CHECK. As a check, I also solve the same loss with Newton-Raphson, the second method from the logistic regression lecture. The loss is a bowl with one bottom, so both routes must land on the same beta.<br><br>5. MY BASELINES. The bottom row shows what I compare. The five models on one stem, M0 to M4, are my baselines. M0 always says pass. M1 copies the last result. M2 guesses at random. M3 is my logistic regression without the history features, close to what earlier work used. M4 is a random forest, a stronger model that can learn curved patterns.<br><br>6. MY FINAL MODEL. M5, on its own in blue, is my final model: logistic regression with all three groups of features. M5 against M3 shows what history adds. M5 against M4 shows whether a simple model is enough.<br><br>IF ASKED.<br>Q. Why not deep learning? A. Each run has 31 numbers, not images or text. Logistic regression gives a probability, its weights can be read, and its loss has one minimum, so training always finds the best answer. The random forest checks whether a more flexible model finds much more.<br>Q. How do you choose lambda and the threshold? A. By 5-fold cross-validation on the training period only, from seven lambda values between 0.0001 and 100. The test data never chooses anything.<br>Q. Is it all written by hand? A. Yes. Logistic regression, gradient descent and Newton are in numpy. scikit-learn is used only as a check and for the random forest.</aside>
+</section>

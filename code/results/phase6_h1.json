@@ -1,0 +1,12 @@
+{
+  "test_runs": 21819,
+  "persistence_accuracy": 0.9706219350107704,
+  "learned_accuracy": 0.9765342133003345,
+  "always_pass_accuracy": 0.9549016911865805,
+  "gain_points": 0.5912278289564088,
+  "test_onsets": 321,
+  "onsets_caught_by_persistence": 0,
+  "onsets_caught_by_learned_model": 22,
+  "gd_steps": 3302,
+  "supported": true
+}

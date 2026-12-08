@@ -1,0 +1,18 @@
+<section id="trap" data-transition="fade" style="padding:128px 128px 160px;">
+<div class="chrome"><p class="pg"></p><p class="mid">Before the build breaks</p><p></p></div>
+<img class="jelly" src="/_blob/2a111126ecd17b4d08762b7fc3651145" alt="" style="--i:2; position:absolute; left:1460px; top:120px; width:300px; height:296px;">
+<p class="eyebrow">Why it matters</p>
+<h2>It is easy<br>to look smart</h2>
+<div class="stats">
+<div class="stat rise" style="--i:1"><p class="num">56.1%</p><p class="lab">after a failure, the next run fails</p></div>
+<div class="stat rise" style="--i:2"><p class="num">2.8%</p><p class="lab">after a pass, the next run fails</p></div>
+<div class="stat rise" style="--i:3"><p class="num">94.8%</p><p class="lab">accuracy of “copy the last result”</p></div>
+<div class="stat frame rise" style="--i:4"><p class="num hot">0</p><p class="lab">first failures caught: its recall is 0%</p></div>
+</div>
+<div class="rise" style="--i:6; display:grid; grid-template-columns:1fr 1fr; gap:64px; margin-top:56px;">
+<p><b>Precision:</b> when it raises an alarm, how often is it a real first failure?</p>
+<p><b>Recall:</b> of all real first failures, how many does it catch?</p>
+</div>
+<p class="foot">Source: the 32-project dataset on slide 7, Sanusi and Faruna (2026).</p>
+<aside>1. THE NUMBERS. These numbers come from the dataset that I describe in a moment. This slide shows why accuracy can fool us. After a failure, the next run fails 56.1% of the time. After a pass, the next run fails only 2.8% of the time.<br><br>2. THE COPY RULE. So a rule that copies the last result is right 94.8% of the time. But it catches zero first failures, because a first failure always comes right after a pass, and after a pass the rule always says pass.<br><br>3. ALWAYS PASS. About 97 of 100 kept runs pass, so saying pass every time is about 97% right, and it is useless.<br><br>4. MY SCORES. That is why I do not judge the model by accuracy. I use two questions. Precision: when it raises an alarm, how often is it a real first failure? Recall: of all the real first failures, how many does it catch?<br><br>5. THE GAP. Most earlier studies predict every run, so they walk straight into this trap. Only one study predicts the first failure, and it used Travis CI, not GitHub Actions. The next slide shows them.<br><br>IF ASKED.<br>Q. Is the copy rule a fair baseline? A. Yes. A model trained on all runs can learn this rule by accident, so it is the first thing my model must beat. It is model M1 on the method slide.<br>Q. Why not use the F1 score alone? A. F1 needs one fixed threshold. My main score, average precision, judges the whole ranking, and I add precision at fixed alert budgets.</aside>
+</section>

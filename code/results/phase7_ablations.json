@@ -1,0 +1,224 @@
+{
+  "1 groups: A only": {
+    "features": 9,
+    "lambda": 0.1,
+    "test_runs": 20525,
+    "onsets": 319,
+    "prevalence": 0.01554202192448234,
+    "ap": 0.027120829811243648,
+    "ap_over_prevalence": 1.7450000999240622,
+    "ap_ci_by_repository": [
+      0.01793867692222651,
+      0.04756732759668101
+    ],
+    "gd_converged": true,
+    "beta_gap_vs_newton": 2.1022921570239716e-05
+  },
+  "1 groups: A+B": {
+    "features": 19,
+    "lambda": 10.0,
+    "test_runs": 20525,
+    "onsets": 319,
+    "prevalence": 0.01554202192448234,
+    "ap": 0.0331863169788932,
+    "ap_over_prevalence": 2.135263811886467,
+    "ap_ci_by_repository": [
+      0.018568334961295153,
+      0.0796096665444142
+    ],
+    "gd_converged": true,
+    "beta_gap_vs_newton": 0.0010424138220159744
+  },
+  "1 groups: A+B+C (M5)": {
+    "features": 31,
+    "lambda": 0.1,
+    "test_runs": 20525,
+    "onsets": 319,
+    "prevalence": 0.01554202192448234,
+    "ap": 0.1778407396624781,
+    "ap_over_prevalence": 11.442574236903958,
+    "ap_ci_by_repository": [
+      0.09830676710256395,
+      0.29229582402873094
+    ],
+    "gd_converged": true,
+    "beta_gap_vs_newton": 9.25507873821145e-06
+  },
+  "1 groups: A+B+C without repository prior": {
+    "features": 29,
+    "lambda": 0.01,
+    "test_runs": 20525,
+    "onsets": 319,
+    "prevalence": 0.01554202192448234,
+    "ap": 0.16091521966341057,
+    "ap_over_prevalence": 10.353557628813485,
+    "ap_ci_by_repository": [
+      0.09280639614243442,
+      0.2769730930614923
+    ],
+    "gd_converged": true,
+    "beta_gap_vs_newton": 9.981413704317201e-05
+  },
+  "1 groups: C only": {
+    "features": 12,
+    "lambda": 0.01,
+    "test_runs": 20525,
+    "onsets": 319,
+    "prevalence": 0.01554202192448234,
+    "ap": 0.17397689554710025,
+    "ap_over_prevalence": 11.193967965843989,
+    "ap_ci_by_repository": [
+      0.09769951815055711,
+      0.2853968736192031
+    ],
+    "gd_converged": true,
+    "beta_gap_vs_newton": 4.364963275277695e-05
+  },
+  "2 window: none": {
+    "features": 28,
+    "lambda": 1.0,
+    "test_runs": 20525,
+    "onsets": 319,
+    "prevalence": 0.01554202192448234,
+    "ap": 0.17850183017088408,
+    "ap_over_prevalence": 11.48510991930218,
+    "ap_ci_by_repository": [
+      0.10449284834923964,
+      0.2799728564799331
+    ],
+    "gd_converged": true,
+    "beta_gap_vs_newton": 1.6570573707462043e-05
+  },
+  "2 window: last 5 runs": {
+    "features": 29,
+    "lambda": 1.0,
+    "test_runs": 20525,
+    "onsets": 319,
+    "prevalence": 0.01554202192448234,
+    "ap": 0.17826400360296216,
+    "ap_over_prevalence": 11.469807755331656,
+    "ap_ci_by_repository": [
+      0.10354651881581245,
+      0.27615157132828994
+    ],
+    "gd_converged": true,
+    "beta_gap_vs_newton": 1.7035977100934273e-05
+  },
+  "2 window: last 10 runs": {
+    "features": 29,
+    "lambda": 1.0,
+    "test_runs": 20525,
+    "onsets": 319,
+    "prevalence": 0.01554202192448234,
+    "ap": 0.17843743036220758,
+    "ap_over_prevalence": 11.480966326596585,
+    "ap_ci_by_repository": [
+      0.10307034805654416,
+      0.28567614099117566
+    ],
+    "gd_converged": true,
+    "beta_gap_vs_newton": 1.633331979999654e-05
+  },
+  "2 window: last 20 runs": {
+    "features": 29,
+    "lambda": 0.1,
+    "test_runs": 20525,
+    "onsets": 319,
+    "prevalence": 0.01554202192448234,
+    "ap": 0.17888884351014467,
+    "ap_over_prevalence": 11.510011012682504,
+    "ap_ci_by_repository": [
+      0.09799310999652591,
+      0.29444915915230596
+    ],
+    "gd_converged": true,
+    "beta_gap_vs_newton": 8.893847916730208e-06
+  },
+  "3 weighting: off": {
+    "features": 31,
+    "lambda": 0.01,
+    "test_runs": 20525,
+    "onsets": 319,
+    "prevalence": 0.01554202192448234,
+    "ap": 0.18087417884304874,
+    "ap_over_prevalence": 11.637750848757289,
+    "ap_ci_by_repository": [
+      0.09732358253187136,
+      0.3030457490940128
+    ],
+    "gd_converged": true,
+    "beta_gap_vs_newton": 3.065497061409828e-05
+  },
+  "5 minimum history: 0 earlier runs": {
+    "features": 31,
+    "lambda": 0.1,
+    "test_runs": 20525,
+    "onsets": 319,
+    "prevalence": 0.01554202192448234,
+    "ap": 0.1778407396624781,
+    "ap_over_prevalence": 11.442574236903958,
+    "ap_ci_by_repository": [
+      0.09830676710256395,
+      0.29229582402873094
+    ],
+    "gd_converged": true,
+    "beta_gap_vs_newton": 9.25507873821145e-06
+  },
+  "5 minimum history: 5 earlier runs": {
+    "features": 31,
+    "lambda": 0.1,
+    "test_runs": 20468,
+    "onsets": 317,
+    "prevalence": 0.015487590384991206,
+    "ap": 0.17963320470899813,
+    "ap_over_prevalence": 11.59852502833998,
+    "ap_ci_by_repository": [
+      0.09910245025340825,
+      0.2940512423329173
+    ],
+    "gd_converged": true,
+    "beta_gap_vs_newton": 8.966284601155685e-06
+  },
+  "5 minimum history: 10 earlier runs": {
+    "features": 31,
+    "lambda": 0.1,
+    "test_runs": 20412,
+    "onsets": 315,
+    "prevalence": 0.015432098765432098,
+    "ap": 0.1826052261989267,
+    "ap_over_prevalence": 11.832818657690451,
+    "ap_ci_by_repository": [
+      0.10100675359702596,
+      0.2981231172000136
+    ],
+    "gd_converged": true,
+    "beta_gap_vs_newton": 9.188508321109484e-06
+  },
+  "4 threshold rules (Phase 6, M5)": {
+    "threshold_max_f1": {
+      "threshold": 0.7818322599333506,
+      "precision": 0.2007042253521127,
+      "recall": 0.3573667711598746,
+      "f1": 0.2570462232243518,
+      "flagged": 568
+    },
+    "threshold_budget_5pct": {
+      "threshold": 0.7226051257309576,
+      "precision": 0.17100371747211895,
+      "recall": 0.43260188087774293,
+      "f1": 0.24511545293072826,
+      "flagged": 807
+    }
+  },
+  "6 same-commit subgroup (Phase 6, M5)": {
+    "runs": 8482,
+    "onsets": 58,
+    "prevalence": 0.0068380099033246875,
+    "ap": 0.0880634148759838,
+    "ci": [
+      0.04445399140969141,
+      0.16024213002413618
+    ],
+    "supported": false
+  }
+}

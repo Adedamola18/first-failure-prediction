@@ -1,0 +1,24 @@
+<section id="status" data-transition="fade">
+<div class="chrome"><p class="pg"></p><p class="mid">Before the build breaks</p><p></p></div>
+<img class="jelly" src="/_blob/ff62cc77722edeccb3f76c5791aa82ce" alt="" style="--i:3; position:absolute; left:1520px; top:100px; width:240px; height:200px; object-fit:contain;">
+<p class="eyebrow">Work in progress</p>
+<h2>Where I am now</h2>
+<div style="display:grid; grid-template-columns:960px 1fr; gap:56px; margin-top:48px;">
+<div style="display:flex; flex-direction:column; gap:14px;">
+<div class="rise" style="--i:1; display:flex; gap:20px; align-items:center;"><div class="disc" style="width:56px; height:56px; border-radius:28px;"><p>✓</p></div><p style="font-size:28px;">Clean the data and label the first failures</p></div>
+<div class="rise" style="--i:1; display:flex; gap:20px; align-items:center;"><div class="disc" style="width:56px; height:56px; border-radius:28px;"><p>✓</p></div><p style="font-size:28px;">Build 31 features that use only the past</p></div>
+<div class="rise" style="--i:2; display:flex; gap:20px; align-items:center;"><div class="disc" style="width:56px; height:56px; border-radius:28px;"><p>✓</p></div><p style="font-size:28px;">Write the scores and the two test plans</p></div>
+<div class="rise" style="--i:2; display:flex; gap:20px; align-items:center;"><div class="disc" style="width:56px; height:56px; border-radius:28px;"><p>✓</p></div><p style="font-size:28px;">Build six models, gradient descent by hand</p></div>
+<div class="rise" style="--i:3; display:flex; gap:20px; align-items:center;"><div class="disc" style="width:56px; height:56px; border-radius:28px;"><p>✓</p></div><p style="font-size:28px;">Tune with 5-fold cross-validation, test once</p></div>
+<div class="rise" style="--i:3; display:flex; gap:20px; align-items:center;"><div class="disc" style="width:56px; height:56px; border-radius:28px;"><p>✓</p></div><p style="font-size:28px;">Test the five hypotheses</p></div>
+<div class="rise" style="--i:4; display:flex; gap:20px; align-items:center;"><div class="disc" style="width:56px; height:56px; border-radius:28px;"><p>✓</p></div><p style="font-size:28px;">Remove one part at a time to see what it adds</p></div>
+<div class="rise" style="--i:4; display:flex; gap:20px; align-items:center;"><div class="disc blue" style="width:56px; height:56px; border-radius:28px;"><p>8</p></div><p style="font-size:28px;"><b>Next:</b> the final report</p></div>
+</div>
+<div style="display:flex; flex-direction:column; gap:28px;">
+<div class="stat rise" style="--i:5; padding:0px;"><p class="num hot">7 of 8</p><p class="lab">steps done</p></div>
+<div class="stat rise" style="--i:6; padding:0px;"><p class="num">29</p><p class="lab">automated tests, all passing</p></div>
+<div class="frame rise" style="--i:7;"><p>H1 to H5: tested. I am still checking the answers.</p></div>
+</div>
+</div>
+<aside>1. THE PIPELINE. This is where the work stands. It is still work in progress. The pipeline is built, from the raw file to the final tables.<br><br>2. THE STEPS. Seven of the eight steps are done: the data and labels, the 31 features, the scores and the two test plans, the six models, tuning with cross-validation, the five hypothesis tests, and the ablations. An ablation removes one part at a time, such as the history features or the class weights, to see what each part adds.<br><br>3. THE TESTS. The code has 29 automated tests, and they all pass. For example, one test checks that the data still gives exactly 3,786 first failures. Another checks that gradient descent, Newton and scikit-learn reach the same beta.<br><br>4. NEXT. The last step is the final report, which brings the results together.<br><br>5. CLOSE. Thank you. I am happy to take questions.<br><br>IF ASKED.<br>Q. What will the report contain? A. The results of both tests, the five hypotheses, the ablations, and the limits of the method.<br>Q. Can the results be reproduced? A. Yes. The seed is fixed at 42, the library versions are pinned, and the scripts rebuild every table and figure from the original data file.</aside>
+</section>

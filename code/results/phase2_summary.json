@@ -1,0 +1,23 @@
+{
+  "rows": 303079,
+  "columns": 38,
+  "runs_with_workflow": 189463,
+  "pass_fail_runs": 145839,
+  "failed_runs": 8671,
+  "workflows": 384,
+  "repositories": 32,
+  "eligible_runs": 136831,
+  "onsets": 3786,
+  "prevalence": 0.027669168536369682,
+  "failing_streaks": 3829,
+  "single_run_streak_share": 0.6787673021676678,
+  "p_fail_after_fail": 0.561456400742115,
+  "onset_rate_push": 0.04436161276774465,
+  "onset_rate_pull_request": 0.04641666354474956,
+  "onset_rate_schedule": 0.006620339938022349,
+  "same_commit_onset_share": 0.14421553090332806,
+  "eligible_prev_started_later": 968,
+  "eligible_prev_unfinished_at_start": 35288,
+  "first_run": "2025-02-24 12:58:46+00:00",
+  "last_run": "2026-04-18 17:48:19+00:00"
+}

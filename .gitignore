@@ -1,0 +1,15 @@
+# Python environment and caches (rebuild with code/requirements.txt)
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+
+# The dataset is 195 MB, larger than GitHub allows. See code/README.md for where to get it.
+code/data/
+*.csv
+
+# Rebuilt by code/features.py (57 MB)
+code/results/features.pkl
+
+# macOS
+.DS_Store

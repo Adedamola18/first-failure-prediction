@@ -1,0 +1,20 @@
+<section id="data" data-transition="fade" style="padding:128px 128px 160px;">
+<div class="chrome"><p class="pg"></p><p class="mid">Before the build breaks</p><p></p></div>
+<img class="jelly" src="/_blob/4d795107022e5b1d6131d0791c7c8fdb" alt="" style="--i:2; position:absolute; left:1600px; top:92px; width:180px; height:224px;">
+<p class="eyebrow">32 projects · 14 months</p>
+<h2>The data</h2>
+<p class="pill rise" style="--i:0; width:fit-content; margin-top:32px;">Data filtering and first-failure labelling</p>
+<div class="funnel" style="margin-top:20px;">
+<div class="step frame rise" style="--i:1"><p class="num">303,079</p><p class="lab">rows in the file</p></div>
+<x-connector head="end" class="rise" style="--i:2"></x-connector>
+<div class="step frame rise" style="--i:3"><p class="num">136,831</p><p class="lab">runs that follow a pass</p></div>
+<x-connector head="end" class="rise" style="--i:4"></x-connector>
+<div class="step frame rise" style="--i:5; background:var(--pill); border-color:var(--pill);"><p class="num">3,786</p><p class="lab" style="color:var(--ink);">first failures, 2.8% of runs</p></div>
+</div>
+<div class="below">
+<div class="rise" style="--i:6; display:flex; flex-direction:column; gap:16px;"><p>Some projects fail far more often than others: from 0% to 23.6%.</p><p class="soft">Deno is the extreme case.</p></div>
+<img class="rise" style="--i:7; width:1056px; height:329px; object-fit:contain;" src="/_blob/86dbfe1e18c8382e79ef980a12f9f49d" alt="Bar chart of the first-failure rate for 27 projects. Deno is highest at 23.6%. Most projects sit near or below the overall rate of 2.8%.">
+</div>
+<p class="foot">Source: Sanusi and Faruna (2026). Data is from Mendeley Data.</p>
+<aside>1. SOURCE. The data is a public dataset by Sanusi and Faruna from 2026. The data is from Mendeley Data.<br><br>2. SIZE. It has 303,079 rows from 32 open-source projects and 384 workflows, over 14 months, from February 2025 to April 2026. Each row is one workflow run, joined to the commit that started it.<br><br>3. FILTER AND LABEL. This step is data filtering and first-failure labelling. I keep only runs that passed or failed, and only runs whose previous run in the same workflow passed, because only those runs can be a first failure.<br><br>4. RESULT. That leaves 136,831 runs, and 3,786 of them are first failures, which is 2.8%.<br><br>5. PROJECTS. The rate differs a lot between projects, from 0% up to 23.6% for Deno. That is why I also test the model on projects that it never saw in training.<br><br>IF ASKED.<br>Q. What exactly did you remove? A. First, the 113,616 rows with no workflow run. Then the skipped, cancelled and other unfinished runs, which leaves 145,839 runs that passed or failed. Then the 384 first runs of each workflow, which have no previous run, and the 8,624 runs that follow a failure.<br>Q. Why drop cancelled and skipped runs? A. They have no pass or fail result, so they cannot be labelled.<br>Q. Is 3,786 enough? A. Yes. A common rule of thumb asks for at least 10 positive examples for each input. My model has 31 inputs, so I have more than 100 first failures for each input.<br>Q. What about Deno? A. It is the extreme case. Deno has 1.4% of the runs but 12% of the first failures. The test on unseen projects shows whether one project like Deno drives the results.</aside>
+</section>

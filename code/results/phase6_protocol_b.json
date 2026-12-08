@@ -1,0 +1,200 @@
+{
+  "folds": [
+    {
+      "fold": 0,
+      "test_repos": [
+        "bitcoin/bitcoin",
+        "facebook/react",
+        "golang/go",
+        "kubernetes/kubernetes",
+        "opencv/opencv",
+        "prometheus/prometheus",
+        "rust-lang/rust"
+      ],
+      "test_runs": 27339,
+      "onsets": 757,
+      "prevalence": 0.027689381469695306,
+      "M3": {
+        "ap": 0.045385808577377715,
+        "lambda": 0.0001,
+        "gd_steps": 5000,
+        "gd_converged": false,
+        "beta_gap_vs_newton": 0.03443824758288924
+      },
+      "M5": {
+        "ap": 0.2635197067353063,
+        "lambda": 0.1,
+        "gd_steps": 134,
+        "gd_converged": true,
+        "beta_gap_vs_newton": 9.579282571221072e-06
+      },
+      "M4": {
+        "ap": 0.26729761165048826
+      },
+      "M1": {
+        "ap": 0.049121290027867366
+      }
+    },
+    {
+      "fold": 1,
+      "test_repos": [
+        "actions/setup-node",
+        "denoland/deno",
+        "helm/helm",
+        "numpy/numpy",
+        "python/cpython",
+        "systemd/systemd"
+      ],
+      "test_runs": 27388,
+      "onsets": 759,
+      "prevalence": 0.02771286694902877,
+      "M3": {
+        "ap": 0.03161723402729913,
+        "lambda": 1.0,
+        "gd_steps": 65,
+        "gd_converged": true,
+        "beta_gap_vs_newton": 3.4202272334200284e-05
+      },
+      "M5": {
+        "ap": 0.34673648830342546,
+        "lambda": 0.1,
+        "gd_steps": 127,
+        "gd_converged": true,
+        "beta_gap_vs_newton": 9.260462833442292e-06
+      },
+      "M4": {
+        "ap": 0.3565401508116962
+      },
+      "M1": {
+        "ap": 0.08066509487576577
+      }
+    },
+    {
+      "fold": 2,
+      "test_repos": [
+        "curl/curl",
+        "django/django",
+        "flutter/flutter",
+        "microsoft/vscode",
+        "pallets/flask",
+        "tensorflow/tensorflow"
+      ],
+      "test_runs": 27360,
+      "onsets": 341,
+      "prevalence": 0.01246345029239766,
+      "M3": {
+        "ap": 0.024188294526930162,
+        "lambda": 1.0,
+        "gd_steps": 68,
+        "gd_converged": true,
+        "beta_gap_vs_newton": 3.664157232823883e-05
+      },
+      "M5": {
+        "ap": 0.11865687079573375,
+        "lambda": 0.1,
+        "gd_steps": 121,
+        "gd_converged": true,
+        "beta_gap_vs_newton": 9.0165295354581e-06
+      },
+      "M4": {
+        "ap": 0.13112246395748042
+      },
+      "M1": {
+        "ap": 0.020111174196488286
+      }
+    },
+    {
+      "fold": 3,
+      "test_repos": [
+        "actions/checkout",
+        "actions/upload-artifact",
+        "docker/cli",
+        "home-assistant/core",
+        "scikit-learn/scikit-learn",
+        "strapi/strapi",
+        "tailwindlabs/tailwindcss"
+      ],
+      "test_runs": 27379,
+      "onsets": 862,
+      "prevalence": 0.031483984075386245,
+      "M3": {
+        "ap": 0.06101194324874448,
+        "lambda": 0.01,
+        "gd_steps": 319,
+        "gd_converged": true,
+        "beta_gap_vs_newton": 0.0001063787324785318
+      },
+      "M5": {
+        "ap": 0.16357239972451945,
+        "lambda": 100.0,
+        "gd_steps": 1236,
+        "gd_converged": true,
+        "beta_gap_vs_newton": 0.007905316567629854
+      },
+      "M4": {
+        "ap": 0.2133667437931868
+      },
+      "M1": {
+        "ap": 0.034060769777930745
+      }
+    },
+    {
+      "fold": 4,
+      "test_repos": [
+        "actions/cache",
+        "actions/runner",
+        "actions/setup-python",
+        "duckdb/duckdb",
+        "elastic/elasticsearch",
+        "hashicorp/terraform"
+      ],
+      "test_runs": 27365,
+      "onsets": 1067,
+      "prevalence": 0.038991412388086975,
+      "M3": {
+        "ap": 0.054556664840061955,
+        "lambda": 100.0,
+        "gd_steps": 466,
+        "gd_converged": true,
+        "beta_gap_vs_newton": 0.07786853406222877
+      },
+      "M5": {
+        "ap": 0.24335166714679726,
+        "lambda": 10.0,
+        "gd_steps": 309,
+        "gd_converged": true,
+        "beta_gap_vs_newton": 0.0001554464168276524
+      },
+      "M4": {
+        "ap": 0.2076679818975664
+      },
+      "M1": {
+        "ap": 0.0795727516965728
+      }
+    }
+  ],
+  "summary": {
+    "M1": {
+      "mean_ap": 0.052706216114924986,
+      "mean_ap_over_prevalence": 1.8841979610106498
+    },
+    "M3": {
+      "mean_ap": 0.04335198904408268,
+      "mean_ap_over_prevalence": 1.6115598345933013
+    },
+    "M4": {
+      "mean_ap": 0.23519899042208361,
+      "mean_ap_over_prevalence": 9.028497633380798
+    },
+    "M5": {
+      "mean_ap": 0.22716742654115643,
+      "mean_ap_over_prevalence": 8.597141959936012
+    }
+  },
+  "H4_drop_on_unseen_repositories": {
+    "ap_protocol_a": 0.1778407396624781,
+    "mean_ap_protocol_b": 0.22716742654115643,
+    "relative_drop": -0.2773643821561633,
+    "supported": false
+  }
+}

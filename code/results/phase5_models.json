@@ -1,0 +1,30 @@
+{
+  "M3": {
+    "features": 19,
+    "gd_iterations": 3299,
+    "gd_converged": true,
+    "gd_final_J": 0.5802648901202894,
+    "newton_iterations": 8,
+    "newton_final_J": 0.5802648894944034,
+    "beta_gap_gd_vs_newton": 0.0005360828023473636,
+    "beta_gap_newton_vs_sklearn": 5.1712033034638415e-06,
+    "test_ap_preview": 0.03751228521496811
+  },
+  "M5": {
+    "features": 31,
+    "gd_iterations": 3560,
+    "gd_converged": true,
+    "gd_final_J": 0.413155040727823,
+    "newton_iterations": 9,
+    "newton_final_J": 0.41315504003684905,
+    "beta_gap_gd_vs_newton": 0.00048414286619707063,
+    "beta_gap_newton_vs_sklearn": 1.3037214290266695e-06,
+    "test_ap_preview": 0.16779365927242837
+  },
+  "M0_test_ap": 0.01554202192448234,
+  "M1_test_ap": 0.03950132868400665,
+  "M2_test_ap": 0.01507530983009353,
+  "M4_test_ap_preview": 0.20034554979643504,
+  "M4_precision_top1": 0.32682926829268294,
+  "test_prevalence": 0.01554202192448234
+}
