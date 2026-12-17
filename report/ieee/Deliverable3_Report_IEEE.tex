@@ -1,0 +1,662 @@
+% IEEE conference version of the final report. Build: ./build_pdf.sh
+\documentclass[conference]{IEEEtran}
+\usepackage{cite,amsmath,amssymb,graphicx,booktabs,array,url}
+\usepackage[no-math]{fontspec}
+\setmainfont{texgyretermes}[Path=fonts/,Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setmonofont{lmmono10-regular.otf}
+\usepackage[hidelinks,pdftitle={Before the Build Breaks: Predicting the First Failure in GitHub Actions},pdfauthor={Damola Olutoke}]{hyperref}
+\graphicspath{{figures/}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\bottomfraction}{0.6}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.85}
+\renewcommand{\dblfloatpagefraction}{0.85}
+\setcounter{topnumber}{3}
+\setcounter{dbltopnumber}{3}
+\hyphenation{Git-Hub XG-Boost}
+\begin{document}
+
+\title{Before the Build Breaks: Predicting the First Failure in GitHub Actions}
+\author{\IEEEauthorblockN{Damola Olutoke}
+\IEEEauthorblockA{\textit{Department of Computer Science}\\
+\textit{Lakehead University}\\
+Barrie, Ontario, Canada}}
+\maketitle
+
+\begin{abstract}
+Failures in continuous integration arrive in streaks, so a model that repeats the last result looks accurate but never warns about a new failure. This project predicted only the first failed run after a passing run in the same GitHub Actions workflow, from information known before the run starts. The data held 136,831 eligible runs from 32 open-source projects, of which 2.8 percent were first failures. A neural network written in NumPy used 31 features of the change, the trigger and the workflow history. It was compared with a random forest, XGBoost, logistic regression and simple rules in nested cross-validation that held out whole projects. The network reached a mean average precision of 0.235, about nine times random guessing, with 27.8 percent precision and 39.1 percent recall. Without history features it fell to 0.041. Its results did not differ measurably from the random forest or the logistic regression, and XGBoost was slightly better per project. The signal therefore came from the workflow history and not from the model. The skill held on unseen projects and on later runs, but the network missed 61 percent of first failures, mostly in workflows with few or no recent failures. Calibration turned its scores into usable risks. Every result comes from large open-source projects, so smaller and private projects remain untested.
+\end{abstract}
+\begin{IEEEkeywords}
+continuous integration, GitHub Actions, build failure prediction, neural network, class imbalance, nested cross-validation, calibration
+\end{IEEEkeywords}
+
+\section{Introduction}
+In continuous integration (CI), every code change starts a workflow that builds and tests the project. On GitHub Actions, failures arrive in streaks. Once a workflow fails, it often keeps failing until someone fixes it. This project predicted the onset of a failing streak: the first failed run after a passing run in the same workflow (Fig.~\ref{fig:sequence}). The prediction used only information that is known before the run starts. The task was framed as supervised binary classification with a rare positive class.
+
+\begin{figure}[!b]
+\centering
+\includegraphics[width=\columnwidth]{sequence.pdf}
+\caption{Eight real consecutive runs of one curl/curl workflow \cite{sanusi}. Solid red runs are onsets, the prediction target. The hatched run follows a failure, so it is not a target.}
+\label{fig:sequence}
+\end{figure}
+
+\textit{Motivation.} The onset is the failure worth predicting. The later failures in a streak are already visible to the team, because the build is red. A warning before the first failure lets a developer review the change, run extra tests or hold the merge. This matters more as AI coding agents push more changes, because each run gets less human attention.
+
+The onset is also an honest target. On this data, after a failed run the next run fails 56.1\% of the time, but after a passing run only 2.8\% of the time. A rule that repeats the last outcome is therefore 94.8\% accurate on every run, yet it never predicts a single onset. A model that predicts every run can look strong by learning that rule.
+
+\textit{Objectives.} The project answered three research questions.
+\begin{enumerate}
+\item How much of every-run accuracy comes from repeating the last outcome?
+\item Can onsets be predicted from pre-run information better than chance?
+\item Does that skill hold on projects that the model has never seen, and on later runs?
+\end{enumerate}
+
+\textit{Contributions.} The project made five contributions:
+\begin{enumerate}
+\item a per-workflow first-failure target on GitHub Actions, which removes the persistence shortcut by construction
+\item a set of 31 features whose history part uses only runs that had finished, protected by automated leakage tests
+\item a multilayer perceptron (MLP) written by hand in NumPy, with backpropagation verified by a gradient check
+\item an evaluation by grouped cross-validation over the whole dataset, with statistical tests per project, against tree ensembles, a logistic regression and a two-feature version of the closest earlier approach
+\item an error analysis, a tested calibration step and a seed-stability check for the network.
+\end{enumerate}
+
+\section{Literature Review}
+Table~\ref{tab:related} compares the seven studies that shaped this project. Four of them predict the outcome of every run \cite{mishra,li,saidani,chen}. Most failing runs follow another failing run \cite{talebzadeh}, so an every-run model can score well by repeating the last outcome. Sun et al. found that such a baseline was surprisingly competitive with dedicated build predictors \cite{raven}. The clean accuracy in Mishra et al. sits at the share of runs that succeed, which shows the same effect. History features help \cite{chen,saidani}, but a history feature that uses outcomes not yet known causes temporal leakage \cite{mishra,kaufman}.
+
+\begin{table*}[!t]
+\caption{Related Work, Compared by Approach and Limitation}
+\label{tab:related}
+\centering\footnotesize
+\begin{tabular}{@{}L{3.1cm}L{8.9cm}L{5.1cm}@{}}
+\toprule
+Study & Approach and main finding & Limitation for this problem\\
+\midrule
+Jin and Servant \cite{jin} & SmartBuildSkip, Travis CI. A random forest on change features predicts the first failure of a sequence separately from later ones, so that builds can be skipped. It saved a median 30\% of builds. & Travis CI only. No past outcomes as features. Random folds mix later builds into training.\\\addlinespace[2pt]
+Talebzadeh Bardsiri et al. \cite{talebzadeh} & Described failing streaks in 30.9M GitHub Actions runs. About three quarters of failing runs follow another failing run. & Descriptive only, no predictive model.\\\addlinespace[2pt]
+Mishra et al. \cite{mishra} & Removed features that leak the outcome. On GitHub Actions the clean model reached 83.30\% accuracy, where 83.2\% of runs succeed. & Every-run target. Accuracy sits at the base rate.\\\addlinespace[2pt]
+Li et al. \cite{li} & GHA-BFP: four feature categories on GitHub Actions. A random forest was best, with all metrics above 75\%. & Every-run target, where persistence scores well.\\\addlinespace[2pt]
+Saidani et al. \cite{saidani} & An LSTM on past build outcomes, 91,330 Travis CI builds. It beat standard classifiers in cross-project tests. & Every-run target. Travis CI.\\\addlinespace[2pt]
+Chen et al. \cite{chen} & BuildFast: history features from related past builds, tested in time order on 20 projects. F1 on failed builds rose 47.5\%. & Every-run target. Java projects only.\\\addlinespace[2pt]
+Hong et al. \cite{hong} & Data analysis and a developer survey at Atlassian. The repository was the main factor in build failures. & No model. Shows why unseen projects matter.\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Jin and Servant \cite{jin} are the closest work and the motivation for this project. Their work and its successors \cite{precisebuildskip,hybridcisave} are the reviewed studies that predict the first failure. They did it on Travis CI, which GitHub Actions replaced as the dominant CI service on GitHub within 18 months of its release \cite{golzadeh}. Their tool skips builds, so past outcomes are often unknown, and they leave them out. Their random folds also let later builds train the model. Hong et al. \cite{hong} found that the repository drives failures. A model can therefore learn the project instead of the change, and only a test on unseen projects shows which one it learned.
+
+Random forests \cite{breiman} and gradient-boosted trees \cite{xgboost} often match or beat neural networks on tabular data \cite{grinsztajn}. A fair study of a neural network on this task must therefore compare it with both kinds of trees and with a linear model, not only with simple baselines.
+
+No reviewed study predicts when a failing streak starts on GitHub Actions. This project filled that gap, and it tested the result on projects that the model never saw.
+
+\section{Proposed Methodology}
+\subsection{Target}
+Runs were ordered within each workflow by creation time, with the run number breaking ties. Skipped and cancelled runs were removed, because they have no pass or fail result. A run whose previous run in the same workflow passed was eligible. If an eligible run failed, its target was 1. Conditioning on a passing predecessor removed the persistence signal by construction. Any skill that remained had to come from the change, the trigger or the longer-range history.
+
+\subsection{Features}
+The model used 31 features in three groups (Table~\ref{tab:features}). Every feature was known at the creation time of the run.
+
+\begin{table}[!t]
+\caption{The 31 Input Features}
+\label{tab:features}
+\centering\footnotesize
+\begin{tabular}{@{}L{1.65cm}L{6.7cm}@{}}
+\toprule
+Group & Features\\
+\midrule
+A. Change (9) & log additions, log deletions, log churn, log files changed, log churn per file, log message length, merge flag, log time since the last commit, same commit as the previous run\\\addlinespace[2pt]
+B. Trigger (10) & main branch, and the event as one-hot: push, pull request, schedule, status, dynamic, issue comment, workflow run, issues, other\\\addlinespace[2pt]
+C. History (12) & failure rate over the last 5, 10 and 20 finished runs, exponentially weighted failure average ($\alpha=0.3$), log runs and log hours since the last failure, never failed, log hours since the previous run, previous run finished, log count of finished runs, the project's earlier first-failure rate, log count of the project's earlier eligible runs\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The history group was the main addition. It used only runs of the same workflow that had finished before the current run was created. In 35,764 eligible runs (26\%), the previous run was still going at that moment, so its result was not yet known. Those runs stayed in the data, and their history skipped the unfinished run. The two project-level features used only first-failure labels that were known before creation. Count and size features were log-transformed, because churn and gaps are heavily skewed. All features were standardised with the mean and standard deviation of the training part only. Post-run columns, such as duration and conclusion, personal data and the repository identity were never inputs.
+
+\subsection{The Neural Network}
+The main model (M6) was an MLP. The 31 standardised features passed through two hidden ReLU layers, and one sigmoid output gave the probability of a first failure:
+\begin{equation}
+p=\sigma\big(\mathrm{ReLU}(\mathrm{ReLU}(xW_1+b_1)W_2+b_2)W_3+b_3\big),
+\end{equation}
+with $x$ a run's features as a row vector. Training minimised the class-weighted cross-entropy with an L2 penalty on the weights:
+\begin{equation}
+\begin{split}
+J(W)={}&\frac{1}{n}\sum_{i=1}^{n}c_i\big[-y_i\log p_i-(1-y_i)\log(1-p_i)\big]\\
+&+\frac{\lambda}{2}\sum_{\ell}\lVert W_\ell\rVert_F^2 .
+\end{split}
+\end{equation}
+The class weight was $c_i=n/(2n_{y_i})$, computed once on each training set, so all first failures together carried as much of the loss as all passing runs together. For a sigmoid output with cross-entropy, the error signal at the output is $\delta_3=c\odot(p-y)/n$. Backpropagation \cite{rumelhart} passed it back through each layer:
+\begin{equation}
+\begin{split}
+\partial J/\partial W_\ell&=a_{\ell-1}^{\top}\delta_\ell+\lambda W_\ell,\\
+\delta_{\ell-1}&=(\delta_\ell W_\ell^{\top})\odot\mathbf{1}[z_{\ell-1}>0],
+\end{split}
+\end{equation}
+where $a$ is a layer's output and the last factor is the slope of ReLU. Mini-batch gradient descent with Adam steps \cite{kingma} updated the weights on batches of 512 runs, after He initialisation \cite{he}. Adam used $\alpha=0.001$, $\beta_1=0.9$ and $\beta_2=0.999$. Because the loss is not convex, the final scores averaged three training runs with different random seeds. The layer sizes, $\lambda$ and the number of epochs were chosen by nested cross-validation (Section~\ref{sec:evaluation}).
+
+\subsection{Contribution Relative to Existing Work}
+The contribution was the formulation and evaluation of the task, tested with a neural network against strong tree models (Table~\ref{tab:changes}).
+
+\begin{table}[!t]
+\caption{What This Project Changed Relative to Earlier Work}
+\label{tab:changes}
+\centering\footnotesize
+\begin{tabular}{@{}L{1.35cm}L{3.1cm}L{3.75cm}@{}}
+\toprule
+Change & Existing work & This project\\
+\midrule
+Target & Every run \cite{mishra,li,saidani,chen}. The onset work of Jin and Servant used Travis CI \cite{jin}. & The first failure after a pass, per workflow, on GitHub Actions.\\\addlinespace[2pt]
+History & Useful \cite{chen}, but prone to temporal leakage \cite{mishra}. Left out by Jin and Servant. & Built only from finished runs of the same workflow, with automated leak tests.\\\addlinespace[2pt]
+Evaluation & Often accuracy or F1. Random folds \cite{jin}, time order \cite{chen} or cross-project tests \cite{saidani}. & Average precision, nested cross-validation over all runs with whole projects held out, two time checks, and the persistence rule as a baseline.\\\addlinespace[2pt]
+Model & Random forests \cite{jin,li}, an LSTM \cite{saidani}. & An MLP, compared with a random forest, XGBoost and a logistic regression on the same folds.\\\addlinespace[2pt]
+Breakdown & Not reported. & Onsets on an unchanged commit (14\%) scored separately.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Research Hypotheses}
+Table~\ref{tab:hypotheses} gives the five hypotheses and the criterion for each. Average precision (AP) summarises how well a model ranks first failures above other runs. The base rate is the share of first failures, which is also the AP of a random guess, and lift is AP divided by the base rate. H1 to H3 tested the approach, and H4 and H5 tested its limits.
+
+\begin{table}[!t]
+\caption{Hypotheses and Their Criteria}
+\label{tab:hypotheses}
+\centering\footnotesize
+\begin{tabular}{@{}L{0.45cm}L{2.75cm}L{5.0cm}@{}}
+\toprule
+ & Hypothesis & Criterion for support\\
+\midrule
+H1 & Every-run accuracy comes from persistence & A learned every-run model beats persistence accuracy by under 2 points, while persistence catches no onsets\\\addlinespace[2pt]
+H2 & Onsets are predictable above the base rate & Average precision exceeds twice the base rate, and its bootstrap interval excludes the base rate\\\addlinespace[2pt]
+H3 & History adds signal beyond change and trigger & Adding group C lifts average precision by at least 20\%, relative\\\addlinespace[2pt]
+H4 & Performance drops on unseen projects & Lift over random on unseen projects is at least 25\% lower than on later runs of known projects\\\addlinespace[2pt]
+H5 & Unchanged-commit onsets stay hard & On the same-commit subgroup, the interval of average precision includes the base rate\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The criteria of H1, H3 and H5 are those of the proposal. H2 and H4 were first written for the two proposed protocols, a chronological test set and a grouped cross-validation, and they were tested there with a logistic regression. When the evaluation moved to cross-validation over the whole dataset, both were restated for the new design. H4 now compares lift instead of average precision, because the base rate differs between the test sets. The thresholds stayed the same: twice the base rate for H2 and a 25\% drop for H4. The verdicts also stayed the same. H2 was supported and H4 was not, in both designs.
+
+\subsection{Changes from the Proposal}\label{sec:proposal}
+The study followed the proposal in its target, feature groups, metrics and statistical tests. Two details changed to close leaks: runs are ordered by creation time instead of start time, and the run attempt is no longer an input (Section~\ref{sec:data}). The main change was the model. Feedback on the proposed methodology recommended a more critical approach than logistic regression, and a neural network fitted that best. The MLP therefore became the main model, verified by a gradient check because its loss is not convex. The proposed logistic regression stayed as baseline M7, and XGBoost joined the random forest as a second tree model. Section~\ref{sec:critical} explains when this choice was made and what it means for the results.
+
+The evaluation followed the instruction to use cross-validation across the whole dataset, with no train/test split at any stage. The two proposed protocols became one grouped five-fold cross-validation over all runs, with forward-chaining folds kept as time checks. Fig.~\ref{fig:flow} shows the final design.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{flow.pdf}
+\caption{The whole approach. Leak checks and features came first. Every model was then tuned and scored inside the same grouped cross-validation. Each run was tested once, by a model that never saw its project.}
+\label{fig:flow}
+\end{figure*}
+
+\section{Experimental Setup}
+\subsection{Dataset Preparation}\label{sec:data}
+The data comes from Sanusi and Faruna \cite{sanusi}: one CSV file on Mendeley Data with 303,079 rows and 38 columns. It covers 32 open-source projects and 384 workflows from February 2025 to April 2026.
+
+Of the 303,079 rows, 189,463 had a workflow run. The other 113,616 rows were commit-level CI records without a workflow identifier, so they cannot be placed in a run sequence. Removing skipped, cancelled and other unfinished runs left 145,839 runs that passed or failed. Then the 384 first runs of each workflow and the 8,624 runs that followed a failure were removed. That left 136,831 eligible runs, of which 3,786 were first failures (2.77\%).
+
+Streaks are short: 68\% of the 3,829 failing streaks are a single run. Of these streaks, 43 began at a workflow's first run, which has no predecessor, so 3,786 began with an eligible first failure. The onset rate is 4.4\% for pushes and 4.6\% for pull requests, against 0.7\% for scheduled runs. Across the projects with at least 500 eligible runs, it ranges from 0\% to 23.6\% (Deno, Fig.~\ref{fig:onset}). OpenCV, with 200 runs, reaches 32.5\%.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{onset_by_repo.pdf}
+\caption{First-failure rate for the 27 projects with at least 500 eligible runs. The dashed line is the rate over all eligible runs.}
+\label{fig:onset}
+\end{figure}
+
+Three leakage traps were found and fixed during data preparation. First, a rerun keeps its creation time but gets a new start time. Ordering by start time gave 3,784 onsets, and ordering by creation time reproduced the 3,786 of the dataset description. Second, history used finished runs only. Third, the run attempt column is the final attempt number, set after reruns that follow failures. Reruns have a first-failure rate of 8.1\% against 2.7\%, so the column partly contained the answer and was excluded. Automated tests rebuilt the history features by brute force, and checked that flipping later outcomes never changed earlier rows.
+
+\subsection{Models}
+Table~\ref{tab:models} lists the eight models. M0 to M2 set floors, and M3 isolates the history features. M4 and M5 are the strong tree models that the network had to match, and M7 is the linear baseline.
+
+\begin{table}[!t]
+\caption{The Models Compared in the Experiments}
+\label{tab:models}
+\centering\footnotesize
+\begin{tabular}{@{}L{2.35cm}L{3.75cm}L{2.1cm}@{}}
+\toprule
+Model & Specification & Role\\
+\midrule
+M0 Always pass & The same score for every run & Floor for ranking\\\addlinespace[2pt]
+M1 Copy last result & Flags the run if the latest known outcome failed & Persistence shortcut\\\addlinespace[2pt]
+M2 Random guess & Random scores & Precision floor\\\addlinespace[2pt]
+M3 Network, no history & M6 on groups A and B only & What history adds\\\addlinespace[2pt]
+M4 Random forest \cite{breiman} & 300 trees, class-balanced & Bagging ensemble\\\addlinespace[2pt]
+M5 XGBoost \cite{xgboost} & Class weights as sample weights & Boosting ensemble\\\addlinespace[2pt]
+M6 Neural network & Two hidden layers, all 31 features & Main model\\\addlinespace[2pt]
+M7 Logistic regression & Class-weighted, L2 penalty, full-batch gradient descent & Linear baseline\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A two-feature version of the Jin and Servant predictor \cite{jin} was also scored. It was a random forest with a 20:1 class weight on changed lines and changed files, the two of their four features that this dataset has, without their skipping rules. Its threshold was chosen inside each fold, as for the other models.
+
+\subsection{Evaluation Procedure}\label{sec:evaluation}
+No separate hold-out set was used. Every model was scored by 5-fold cross-validation over all 136,831 eligible runs, grouped by project. Each fold held out six or seven whole projects and trained on the others (Table~\ref{tab:folds}). After five folds, every run was tested exactly once, by a model that never saw its project. Runs were never shuffled across projects, because a shuffled split puts the same project in training and testing and inflates the score.
+
+\begin{table*}[!t]
+\caption{The Five Folds: Held-Out Projects, Settings Chosen on the Training Projects, and Average Precision on the Held-Out Projects}
+\label{tab:folds}
+\centering\footnotesize
+\begin{tabular}{@{}cL{6.2cm}rrrccccccc@{}}
+\toprule
+ & & & & & \multicolumn{3}{c}{Settings of M6} & \multicolumn{4}{c}{Average precision}\\
+\cmidrule(lr){6-8}\cmidrule(l){9-12}
+Fold & Held-out projects & Runs & Onsets & Base rate & Layers & $\lambda$ & Epochs & M4 & M5 & M7 & M6\\
+\midrule
+1 & bitcoin, react, go, kubernetes, opencv, prometheus, rust & 27,339 & 757 & 2.77\% & 32, 16 & 0.01 & 5 & 0.267 & 0.257 & 0.264 & 0.275\\
+2 & setup-node, deno, helm, numpy, cpython, systemd & 27,388 & 759 & 2.77\% & 64, 32 & 0.001 & 10 & 0.363 & 0.348 & 0.347 & 0.345\\
+3 & curl, django, flutter, vscode, flask, tensorflow & 27,360 & 341 & 1.25\% & 64, 32 & 0.01 & 5 & 0.133 & 0.132 & 0.119 & 0.115\\
+4 & checkout, upload-artifact, docker/cli, home-assistant, scikit-learn, strapi, tailwindcss & 27,379 & 862 & 3.15\% & 32, 16 & 0.01 & 10 & 0.211 & 0.196 & 0.167 & 0.182\\
+5 & cache, runner, setup-python, duckdb, elasticsearch, terraform & 27,365 & 1,067 & 3.90\% & 64, 32 & 0.01 & 5 & 0.203 & 0.217 & 0.246 & 0.256\\
+\bottomrule
+\multicolumn{12}{@{}p{17.2cm}@{}}{\rule{0pt}{2.4ex}In every fold, M5 chose depth 3 and 200 trees and M7 chose $\lambda=0.1$. M4 chose a leaf size of 20 in fold 1 and 50 in the others.}
+\end{tabular}
+\end{table*}
+
+\begin{figure}[!t]
+\hrule height 0.8pt\vspace{3pt}
+{\footnotesize
+\textbf{Input:} eligible runs, their projects, a grid of settings for each model\\
+\textbf{Output:} one score and one alarm decision for every run
+\begin{enumerate}
+\item Split the projects into 5 outer folds.
+\item \textbf{For each} outer fold:
+\begin{enumerate}
+\item Hold out its projects. The others are the training projects.
+\item Split the training projects into 3 inner folds.
+\item \textbf{For each} setting in the grid, train on two inner folds and score the third, in rotation.
+\item Keep the setting with the best mean AP.
+\item Set the alarm threshold with the best F1 on its inner scores, and fit the Platt scaling on them.
+\item Train the model again on all training projects.
+\item Score the held-out projects once.
+\end{enumerate}
+\item Compute every metric from the scores of the held-out projects.
+\end{enumerate}}
+\vspace{1pt}\hrule height 0.8pt
+\caption{The nested cross-validation. Scaling statistics come from the training part in every step.}
+\label{fig:algorithm}
+\end{figure}
+
+The tuning was nested (Fig.~\ref{fig:algorithm}). Inside each outer fold, a 3-fold cross-validation grouped by project, on the training projects only, chose each model's settings by mean average precision. The alarm threshold was the one with the highest F1 on the pooled inner validation scores. The held-out projects played no part in either choice. For the networks (M3 and M6), the search covered two layer sizes, (32, 16) and (64, 32), with $\lambda$ of 0.001, 0.01, 0.05, 0.1 or 0.5, and 2, 5, 10 or 20 epochs. This grid was widened once, because the first full run had chosen values at its edges. For the random forest, the search covered a minimum leaf size of 5, 20 or 50. For XGBoost, it covered a depth of 3 or 6 and 200 or 400 trees, with a learning rate of 0.05. For the logistic regression, it covered seven values of $\lambda$ from $10^{-4}$ to $10^{2}$.
+
+Two time checks, each a 5-fold forward-chaining cross-validation, tested later runs. The first cut each project's runs into time blocks and tested each block with a model trained on the earlier blocks. It is the reference for H4. The second cut the whole timeline into blocks.
+
+Three further steps used the same outer folds. First, Platt scaling \cite{platt} fitted a one-feature logistic regression on the logit of the pooled inner validation scores and applied it to the outer fold, so the calibration never saw the held-out projects either. Second, the network of each fold was retrained with five seeds, and each seed was scored on its own. Third, the error analysis retrained the network of each fold with its original seeds, which reproduced its scores exactly. Each feature, and each feature group as a block, was then shuffled across the test runs three times per fold. The drop in average precision showed how much the network relied on that input.
+
+\subsection{Metrics and Statistics}
+AP was the primary metric, because precision-recall curves are more informative than ROC curves under heavy class imbalance \cite{davis,saito}. It was reported per fold and pooled over all runs, with its lift. The secondary metrics were precision, recall and F1 at the tuned threshold, and precision at fixed alert budgets: the top 1\% and 5\% of runs by score. Pooled AP, precision and recall carried 95\% intervals from 1,000 bootstrap resamples of whole projects. Calibration was measured by the Brier score and by the expected calibration error over ten equal-count bins. Models were compared project by project with the Wilcoxon signed-rank test \cite{wilcoxon}, with a Holm correction for multiple comparisons \cite{holm}.
+
+\subsection{Implementation and Source Code}
+The code was written in Python 3.14 with NumPy, pandas, scikit-learn, XGBoost 3.4.1, SciPy and matplotlib. The network, its backpropagation, its training loop and the logistic regression use NumPy only. A gradient check compared the backpropagation gradient with centred finite differences, $(J(w+h)-J(w-h))/2h$, on random weights. Thirty-seven automated tests covered the data, the features, the splits, the metrics, the models and the calibration. All random seeds were fixed, and a rerun reproduced every score exactly.
+
+The complete source code is submitted with this report, in the folder \code{code/}. One command, \code{./run\_all.sh}, runs the tests, rebuilds every result and redraws every figure in about one hour on a laptop. The \code{README.md} in that folder gives the setup steps, says where to place the dataset, and lists the purpose of each file.
+
+\section{Results and Discussion}
+\subsection{Main Results}
+Table~\ref{tab:main} gives the cross-validation results over all 136,831 runs. A random guess scores 0.028. The four models with history features were about nine times better than random. The copy rule M1 has a lift of 1.9, although the exact last result cannot predict an onset. M1 uses the latest result that was known when the run was created, and in 26\% of runs the previous run had not finished. The two-feature version of the Jin and Servant predictor, the approach that motivated this project, was at random. Its best threshold flagged 91\% of all runs, and only 2.8\% of its alarms were real first failures, the base rate itself.
+
+\begin{table*}[!t]
+\caption{Grouped 5-Fold Cross-Validation over All Runs}
+\label{tab:main}
+\centering\footnotesize
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+Model & Mean AP & Lift & Pooled AP [95\% CI] & Top 1\% & Top 5\% & Precision & Recall & F1\\
+\midrule
+M0 Always pass & 0.028 & 1.0 & 0.028 & n/a & n/a & n/a & n/a & n/a\\
+M1 Copy last result & 0.053 & 1.9 & 0.054 [0.028, 0.080] & n/a & n/a & n/a & n/a & n/a\\
+M2 Random guess & 0.028 & 1.0 & 0.028 [0.018, 0.041] & 2.5\% & 2.8\% & n/a & n/a & n/a\\
+Jin and Servant, two features & 0.028 & 1.0 & 0.027 [0.017, 0.040] & 3.7\% & 2.5\% & 2.8\% & 91.7\% & 0.054\\
+M3 Network, no history & 0.041 & 1.5 & 0.038 [0.025, 0.057] & 4.1\% & 3.8\% & 4.0\% & 64.0\% & 0.076\\
+\midrule
+M4 Random forest & 0.235 & 9.1 & 0.246 [0.152, 0.329] & 40.4\% & 25.0\% & 27.0\% & 41.5\% & 0.327\\
+M5 XGBoost & 0.230 & 8.8 & 0.241 [0.153, 0.311] & 40.1\% & 24.6\% & 24.2\% & 45.0\% & 0.314\\
+M7 Logistic regression & 0.228 & 8.6 & 0.246 [0.151, 0.316] & 42.7\% & 24.6\% & 29.3\% & 34.5\% & 0.317\\
+\textbf{M6 Neural network} & \textbf{0.235} & \textbf{8.8} & \textbf{0.247 [0.151, 0.317]} & \textbf{40.9\%} & \textbf{25.2\%} & \textbf{27.8\%} & \textbf{39.1\%} & \textbf{0.325}\\
+\bottomrule
+\multicolumn{9}{@{}p{14.6cm}@{}}{\rule{0pt}{2.4ex}Mean AP is the average over the five folds, and lift is the mean ratio of AP to the base rate of the fold. Precision, recall and F1 use the threshold chosen inside each fold. M0 and M1 give tied scores, so their top 1\% and 5\% depend on row order and are not reported. Bold marks the main model, not the best value.}
+\end{tabular}
+\end{table*}
+
+Of the network's alarms, 27.8\% [21.0\%, 31.4\%] were real first failures. It caught 39.1\% [22.6\%, 54.3\%] of all first failures, 1,482 of 3,786. The wide recall interval shows that recall depended strongly on which projects were held out.
+
+For a team, the number of alarms matters as much as their precision. Table~\ref{tab:alarms} gives the load over the 58.7 weeks of data. At the strictest budget, the network raised about 23 alarms per week over all 32 projects, and 41\% of them were real. At its tuned threshold, it raised about 91 per week, a median of 2.6 per project. Busy projects carried most of the load. DuckDB alone had about 92 alarms per week during the weeks that its data covers.
+
+\begin{table}[!t]
+\caption{Alarm Load of the Network at Three Alert Budgets}
+\label{tab:alarms}
+\centering\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & Top 1\% & Top 5\% & Tuned threshold\\
+\midrule
+Alarms & 1,368 & 6,842 & 5,325\\
+First failures caught & 559 & 1,724 & 1,482\\
+Precision & 40.9\% & 25.2\% & 27.8\%\\
+Recall & 14.8\% & 45.5\% & 39.1\%\\
+Alarms per week, all projects & 23 & 117 & 91\\
+Median per project and week & 0.1 & 2.5 & 2.6\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The fold results varied with the held-out projects (Fig.~\ref{fig:folds}). Fold 3, the weakest at 0.115 for the network, held out projects with only 341 first failures. The network still reached 9 times random there. All models with history moved together across folds, so the held-out projects, not the model, drove most of the variation. Their precision-recall curves also overlap (Fig.~\ref{fig:pr}).
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{folds.pdf}
+\caption{Average precision per fold. The black line is random guessing for that fold.}
+\label{fig:folds}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{pr.pdf}
+\caption{Precision-recall curves over all runs. The four models with history overlap, far above the copy rule and the network without history.}
+\label{fig:pr}
+\end{figure}
+
+\subsection{Results per Project}
+The network beat random guessing in all 28 projects with at least five first failures, with a median lift of 5.2 (Fig.~\ref{fig:perrepo}). The best project was systemd (AP 0.495), and the weakest lifts were OpenCV (1.2), Rust (1.8) and Deno (2.0). OpenCV and Deno have very high base rates, 32.5\% and 23.6\%, so random guessing is already strong there and the room above it is small. Four projects with fewer than five first failures were left out, because AP is unstable on so few positives.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{per_repo.pdf}
+\caption{Average precision of the network per project, with the random-guess level of each project.}
+\label{fig:perrepo}
+\end{figure}
+
+\subsection{Network against the Other Models}
+The four models with history finished within 0.007 in mean AP, and their pooled intervals overlapped almost completely. Table~\ref{tab:tests} compares the network with the other three, project by project. XGBoost was slightly better in 21 of them, although the gap in single projects ran from 0.11 in its favour to 0.17 in favour of the network. The network was no better than the random forest or the linear model.
+
+\begin{table}[!t]
+\caption{The Network against Each Model, over 28 Projects}
+\label{tab:tests}
+\centering\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Compared with & Network & Median AP & $p$ & AP on own\\
+ & ahead in & difference & (Holm) & training data\\
+\midrule
+M4 Random forest & 12 & $-0.008$ & 0.53 & 0.440\\
+M5 XGBoost & 7 & $-0.007$ & 0.021 & 0.303\\
+M7 Logistic regression & 14 & $-0.0004$ & 0.90 & 0.253\\
+M6 Neural network & & & & 0.284\\
+\bottomrule
+\multicolumn{5}{@{}p{8.3cm}@{}}{\rule{0pt}{2.4ex}Two-sided Wilcoxon signed-rank tests. A negative difference means that the other model was better. The last column is the mean AP on the training projects.}
+\end{tabular}
+\end{table}
+
+The gap between training and unseen projects differed more. The random forest dropped from 0.440 to 0.235, because its deep trees learned patterns of their training projects. The network dropped from 0.284 to 0.235, the smallest gap among the non-linear models. The inner search chose 5 or 10 epochs in every fold, and $\lambda=0.01$ in four of five (Table~\ref{tab:folds}). No fold chose 20 epochs or a penalty above 0.01, so the stronger end of the grid did not hold the network back. The result agrees with earlier work on tabular data \cite{grinsztajn}.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{learning.pdf}
+\caption{Learning curves of the network with its most often chosen settings. Thin lines are the five folds, and the thick line is their mean.}
+\label{fig:learning}
+\end{figure}
+
+The learning curves explain why few epochs were enough (Fig.~\ref{fig:learning}). The training loss fell until about epoch 10. The AP on unseen projects was already 0.230 after one epoch and 0.235 after two, and it never rose above that. Longer training therefore fitted the training projects better and gained nothing on new ones. In fold 5, the AP even fell from 0.256 after two epochs to 0.195 after 20. These curves were drawn after the evaluation, and no setting was chosen from them.
+
+\subsection{Hypotheses and Research Questions}
+Table~\ref{tab:verdicts} gives the result for each hypothesis. H1 met its criterion and answers the first research question: every-run accuracy was misleading. Always predicting a pass was already 94.1\% accurate and the copy rule 94.8\%, so learning added only 1.0 point to the copy rule. H2 and H3 answer the second: first failures were predictable at about nine times random, and the workflow history made that possible. H4 and the time checks answer the third: the skill held on unseen projects and on later runs, and the measured loss was smaller than expected.
+
+\begin{table*}[!t]
+\caption{Results for Each Hypothesis}
+\label{tab:verdicts}
+\centering\footnotesize
+\begin{tabular}{@{}lL{2.1cm}L{14.3cm}@{}}
+\toprule
+ & Result & Evidence\\
+\midrule
+H1 & Supported & Persistence was 94.8\% accurate on all 145,455 pass/fail runs with a known predecessor and caught 0 of 3,786 onsets. A network trained on every run reached 95.8\% (+1.0 point) and caught 460. Always predicting pass reached 94.1\%.\\\addlinespace[2pt]
+H2 & Supported & Pooled AP was 0.247 [0.151, 0.317] against a base rate of 0.028, about 9 times higher.\\\addlinespace[2pt]
+H3 & Supported & AP rose from 0.041 without history to 0.235 with it (+478\%). The network with history won in 26 of 28 projects ($p<0.001$).\\\addlinespace[2pt]
+H4 & Not supported & Lift was 8.8 on unseen projects and 10.1 on later runs of the same projects, a 13\% drop (16\% against the global time check). The drop was in the expected direction but below the 25\% criterion.\\\addlinespace[2pt]
+H5 & Not supported & On the 56,107 same-commit runs (546 onsets), AP was 0.165 [0.141, 0.197] against a base rate of 0.0097, about 17 times higher.\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[!t]
+\caption{The Network on Unseen Projects and on Later Runs, by Fold}
+\label{tab:time}
+\centering\footnotesize
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{5}{c}{Average precision in fold} & Mean\\
+\cmidrule(lr){2-6}
+Test & 1 & 2 & 3 & 4 & 5 & (lift)\\
+\midrule
+Unseen projects & 0.275 & 0.345 & 0.115 & 0.182 & 0.256 & 0.235 (8.8)\\
+Later runs, per project & 0.256 & 0.314 & 0.259 & 0.286 & 0.266 & 0.276 (10.1)\\
+Later runs, global & 0.229 & 0.292 & 0.262 & 0.258 & 0.188 & 0.246 (10.5)\\
+\bottomrule
+\multicolumn{7}{@{}p{8.5cm}@{}}{\rule{0pt}{2.4ex}The first row is the main cross-validation. In the other rows, fold 1 is the earliest test block and fold 5 is the latest.}
+\end{tabular}
+\end{table}
+
+H4 and H5 were useful negative results, but H4 is not settled. Its drop of 13\% comes from five folds per test. Resampling those folds gives a rough 95\% interval from $-13$\% to 35\%, so a drop of 25\% is not ruled out. Table~\ref{tab:time} shows the folds behind H4. Scores varied more between groups of projects than between time blocks, and even the last global block, with a base rate of only 1.6\%, reached 12 times random. A likely reason for the small loss is that the strongest features describe the workflow, not the project. Removing the project-level features cost 0.003 in AP, and shuffling the project's earlier first-failure rate cost 0.011.
+
+Failures with no code change were not unpredictable either. Recent failures, for example from flaky tests, did not explain them: same-commit onsets had a median failure rate of 0.10 over the last 20 runs, against 0.20 for onsets on a new commit. Instead, 84\% of them came from triggers that were neither a push nor a pull request, mostly \code{workflow\_run} (30\%), \code{dynamic} (28\%) and \code{schedule} (16\%), against 12\% of new-commit onsets. Their lift of 17 also reflects their low base rate of 0.97\%. Their AP of 0.165 was below the 0.260 on new commits.
+
+\subsection{Ablations}\label{sec:ablations}
+Each ablation changed one thing about the network, with its most often chosen settings (Fig.~\ref{fig:ablations}). The text quotes mean AP over the folds. History carried almost all the signal. History alone reached 0.238, as high as all three groups (0.237), while change and trigger features together reached only 0.038. The 20-run failure-rate window helped most (0.236, against 0.213 with no window). Turning the class weights off changed almost nothing (0.239), because AP depends on the ranking, which the weights barely changed. Runs with at least 5 or 10 earlier finished runs reached 0.244 and 0.242, so the cold start of a new workflow was a weakness.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{ablations.pdf}
+\caption{Ablations of the network: feature groups (blue), failure-rate window (green), class weights (gold) and minimum history (purple). Bars are pooled AP with 95\% intervals from project resamples. The orange mark is random guessing.}
+\label{fig:ablations}
+\end{figure}
+
+The network without history failed with the same capacity as M6, so capacity alone does not replace the history signal.
+
+\subsection{Error Analysis}
+Fig.~\ref{fig:error}(a) shows which inputs the network relied on. Shuffling the whole history group cut the mean AP by 0.203, almost all of the 0.235. Shuffling the trigger group cut it by 0.012, and the change group by almost nothing. Two features carried most of the history signal: the failure rate over the last 20 runs (0.088) and the number of runs since the last failure (0.039). Several history features overlap, so shuffling one leaves the others to carry much of the same information.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.97\textwidth]{error_analysis.pdf}
+\caption{Error analysis of the network. (a) Drop in AP when an input is shuffled in the test fold, mean over folds with the standard deviation. (b) Lift in each slice, against the base rate of that slice. The dashed line is random guessing.}
+\label{fig:error}
+\end{figure*}
+
+\begin{table}[!t]
+\caption{The Network by Slice of Runs}
+\label{tab:slices}
+\centering\footnotesize\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}lrrrccrr@{}}
+\toprule
+ & & & Base & AP & AP & Lift & Recall\\
+Slice & Runs & Onsets & rate & M6 & M7 & M6 & M6\\
+\midrule
+Push & 38,096 & 1,690 & 4.4\% & 0.309 & 0.313 & 7.0 & 47.9\%\\
+Pull request & 26,693 & 1,239 & 4.6\% & 0.160 & 0.170 & 3.5 & 29.1\%\\
+Schedule & 21,298 & 141 & 0.7\% & 0.061 & 0.048 & 9.2 & 5.0\%\\
+Other triggers & 50,744 & 716 & 1.4\% & 0.300 & 0.304 & 21.3 & 42.6\%\\
+\quad dynamic & 12,151 & 250 & 2.1\% & 0.314 & 0.338 & 15.3 & 43.6\%\\
+\quad workflow run & 7,778 & 199 & 2.6\% & 0.121 & 0.120 & 4.7 & 26.6\%\\
+\quad issues & 6,475 & 50 & 0.8\% & 0.082 & 0.106 & 10.6 & 10.0\%\\
+\quad status, comment & 21,721 & 7 & 0.03\% & n/a & n/a & n/a & 0.0\%\\
+\quad remaining events & 2,619 & 210 & 8.0\% & 0.502 & 0.470 & 6.3 & 65.7\%\\
+\midrule
+Same commit & 56,107 & 546 & 1.0\% & 0.165 & 0.163 & 17.0 & 27.8\%\\
+New commit & 80,724 & 3,240 & 4.0\% & 0.260 & 0.259 & 6.5 & 41.0\%\\
+\midrule
+Under 20 earlier runs & 6,133 & 250 & 4.1\% & 0.171 & 0.169 & 4.2 & 27.2\%\\
+500 or more & 70,831 & 1,403 & 2.0\% & 0.267 & 0.264 & 13.5 & 42.8\%\\
+Never failed before & 45,697 & 228 & 0.5\% & 0.034 & 0.034 & 6.8 & 0.0\%\\
+\midrule
+Project under 2,000 & 9,043 & 753 & 8.3\% & 0.388 & 0.380 & 4.7 & 74.2\%\\
+Project over 6,000 & 91,144 & 2,121 & 2.3\% & 0.210 & 0.200 & 9.0 & 30.0\%\\
+\midrule
+Previous finished & 101,067 & 2,416 & 2.4\% & 0.227 & 0.222 & 9.5 & 33.3\%\\
+Previous running & 35,764 & 1,370 & 3.8\% & 0.283 & 0.286 & 7.4 & 49.5\%\\
+\bottomrule
+\multicolumn{8}{@{}p{8.6cm}@{}}{\rule{0pt}{2.4ex}Recall uses the threshold chosen inside each fold. The status and issue comment events are joined, because they hold only 7 onsets. The remaining events are mostly manual runs (\code{workflow\_dispatch}) and \code{pull\_request\_target}.}
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:slices} shows where the network worked. First failures on pull requests were harder than on pushes, with a recall of 29.1\% against 47.9\%. Scheduled runs had a high lift but few first failures, and the network caught only 7 of 141. Workflows with fewer than 20 earlier runs gave a lift of 4.2, against 13.5 with 500 or more. Workflows that had never failed before held 228 first failures in 45,697 runs, and the network flagged none of them. Small projects with high base rates, such as Deno and OpenCV, received a large share of the alarms.
+
+The other triggers had the highest lift, 21.3, and the split by event explains it. Chained workflows (\code{workflow\_run}) were not the cause, because their lift was only 4.7. Runs with the \code{dynamic} label, which GitHub uses for example for its own page deployments, reached 15.3. The status and issue comment events held 43\% of the group's runs but only 7 of its 716 first failures, so ranking them low was easy and raised the lift of the whole group. The within-event lifts of 4.7 to 15.3 describe the skill there better than the group value.
+
+A live system cannot confirm that a run is eligible while its previous run is still going. On runs whose previous run had finished, the network still reached a lift of 9.5, so its skill did not depend on those cases. The logistic regression matched the network in almost every slice.
+
+The missed first failures differed from the caught ones mainly in their recent history. The caught ones had a median failure rate of 0.40 over the last 20 runs and came a median of 1 run after the last failure. The missed ones had a rate of 0.05 and came 9 runs after it. Table~\ref{tab:recent} shows how sharp this limit is. When a workflow had no failure in its last 20 runs, the network never raised an alarm. These are 80\% of all runs, and they hold 21\% of the first failures. When more than 30\% of the recent runs had failed, it caught 96\%. The network therefore warned about workflows that were already unstable. Of the 2,304 first failures that it missed, 69\% came from workflows where at most 10\% of the recent runs had failed.
+
+\begin{table}[!t]
+\caption{The Network by Failure Rate over the Last 20 Runs}
+\label{tab:recent}
+\centering\footnotesize
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Recent & & Share & First & & \\
+failure rate & Runs & of runs & failures & Alarms & Recall\\
+\midrule
+No failure & 109,596 & 80.1\% & 795 & 0 & 0.0\%\\
+Up to 10\% & 16,377 & 12.0\% & 814 & 208 & 2.5\%\\
+10\% to 30\% & 7,486 & 5.5\% & 1,115 & 2,080 & 39.5\%\\
+Over 30\% & 3,372 & 2.5\% & 1,062 & 3,037 & 96.2\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textit{Two real cases.} Table~\ref{tab:cases} shows one caught and one missed first failure. To avoid a favourable choice, each is the run with the median risk of its group. Both were small pushes to a workflow with a long history, nine runs after its last failure. The missed change was even the larger one. The clear difference is the recent failure rate, 25\% against 10\%, and the calibrated risk followed it, 28\% against 5\%. The network judged the state of the workflow, not the change.
+
+\begin{table}[!t]
+\caption{One Caught and One Missed First Failure}
+\label{tab:cases}
+\centering\footnotesize
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & Caught & Missed\\
+\midrule
+Project & Deno & Home Assistant\\
+Trigger & push & push\\
+Lines and files changed & 6 in 2 files & 17 in 3 files\\
+Earlier finished runs & 280 & 406\\
+Runs since the last failure & 9 & 9\\
+Failure rate, last 20 runs & 25\% & 10\%\\
+Calibrated risk & 28\% & 5\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Agreement between the Models}\label{sec:agreement}
+If the model were the limit, different models would miss different failures, and a combination would help. Table~\ref{tab:agreement} shows the opposite. All four models with history missed the same 49\% of the first failures, and all four caught the same 29\%. Only 22\% depended on the choice of model. Averaging the ranks of the four models gave a mean AP of 0.236, against 0.235 for the best single model.
+
+\begin{table}[!t]
+\caption{First Failures Caught by the Four Models with History}
+\label{tab:agreement}
+\centering\footnotesize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Caught by & No model & 1 & 2 & 3 & All 4\\
+\midrule
+First failures & 1,870 & 222 & 328 & 280 & 1,086\\
+Share & 49.4\% & 5.9\% & 8.7\% & 7.4\% & 28.7\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The network and the logistic regression agreed most. Within the folds, the rank correlation of their scores was 0.98, against 0.86 to 0.91 for the other pairs. A linear model and two hidden layers therefore put the runs in almost the same order. The shared misses point to the features as the limit, because four different models learned from the same 31 inputs. Failures that are random by nature would look the same, and this data cannot separate the two.
+
+\subsection{Checks}
+\textit{Gradient and leaks.} Backpropagation agreed with finite differences to within $4.5\times10^{-8}$, and all automated leak tests passed.
+
+\textit{Shuffled labels.} With the training labels shuffled in every fold, five times over, the network's pooled AP averaged 0.046 (0.022 to 0.107) against a base rate of 0.028. This is slightly above the base rate, so the cause was tested. A network trained on noise is close to a random function of its inputs, and such a function can rise with the failure history by chance. Two hundred untrained networks, with random weights and no access to any label, gave the same picture: a mean of 0.049 (0.016 to 0.198). The excess therefore needs no leak to explain it. An untuned XGBoost gave 0.022 with shuffled labels, against 0.226 with the true ones.
+
+\textit{Later runs.} Both time checks gave a mean AP at or above the main result (Table~\ref{tab:time}).
+
+\textit{Seeds.} Five single-seed networks gave a mean AP of 0.231 with a standard deviation of 0.002. Their precision ranged from 27.0\% to 27.9\% and their recall from 38.0\% to 40.4\%.
+
+\subsection{Calibration}
+The raw scores of the network did not match observed failure rates (Fig.~\ref{fig:calibration}(a)). Runs scored near 0.8 failed about 17\% of the time, because the class weights pushed every score up. Platt scaling, fitted on the inner folds, fixed this (Fig.~\ref{fig:calibration}(b)). The Brier score fell from 0.139 to 0.023, and the expected calibration error from 0.253 to 0.002 \cite{niculescu}. A constant score at the base rate has a Brier score of 0.027, so the raw scores were worse than that constant and the calibrated scores were better. The AP of every fold stayed the same, because the mapping keeps the order of the scores. The other three models with history showed the same pattern (Table~\ref{tab:calibration}), which points to the class weights and not to the network. The weights brought no gain in ranking either (Section~\ref{sec:ablations}). They were kept because the proposal fixed them, and a simpler design could drop them.
+
+\begin{table}[!t]
+\caption{Calibration before and after Platt Scaling}
+\label{tab:calibration}
+\centering\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Brier score} & \multicolumn{2}{c}{Calibration error}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Model & Raw & Calibrated & Raw & Calibrated\\
+\midrule
+M4 Random forest & 0.080 & 0.023 & 0.170 & 0.001\\
+M5 XGBoost & 0.133 & 0.023 & 0.240 & 0.002\\
+M7 Logistic regression & 0.134 & 0.024 & 0.277 & 0.005\\
+M6 Neural network & 0.139 & 0.023 & 0.253 & 0.002\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{calibration.pdf}
+\caption{Calibration of the network in ten equal-count bins. The axes of (b) run only to about 0.18, because calibrated risks are small. The dashed line is perfect calibration.}
+\label{fig:calibration}
+\end{figure}
+
+\subsection{Critical Analysis}\label{sec:critical}
+\textit{Choice of the main model.} The network was not chosen because it scored best. It entered the study on the feedback described in Section~\ref{sec:proposal}, before the final cross-validation was run. It was confirmed as the main model after the first full run, in which the network, the random forest and XGBoost lay within 0.005 of each other in mean AP. A rule that picks the highest mean AP would have chosen the random forest, then and now, by under 0.004. The network is therefore the model under study and not the winner of the comparison.
+
+\textit{What the network added.} The tests found no difference from the logistic regression ($p=0.90$) or the random forest ($p=0.53$), which does not prove that they are equal. XGBoost was slightly better per project ($p=0.021$). The extra capacity of the network brought no measurable gain on this data. The earlier sections give the reason. Two history features carried most of the signal, and the logistic regression ranked the runs in almost the same order (Section~\ref{sec:agreement}). The signal in these features is therefore close to linear, which leaves the hidden layers little to add. The gains over earlier work came from the history features and the leak-free design, not from the model.
+
+\textit{What stays unsolved.} The network missed 61\% of first failures, mostly in workflows with few or no recent failures (Table~\ref{tab:recent}), and the current features do not describe them. Its lift of 8.8 against 1.9 for the copy rule shows that it did far more than repeat the last result, but it detects instability and not a sudden break in a stable workflow.
+
+\subsection{Threats to Validity and Limitations}
+The threats follow the four standard categories for empirical software engineering \cite{wohlin}.
+
+\textit{Construct validity.} The target treats every failure after a pass as an onset, including failures from outside causes such as a service outage. AP measures ranking quality, which suits a review queue but not a fixed rule.
+
+\textit{Internal validity.} Leakage was the main risk, and three traps were fixed and tested. Settings and thresholds were chosen by nested cross-validation, so the held-out projects never influenced them \cite{cawley}. Three design decisions did follow earlier results: the choice of the main model, the wider search grid and the restated H2 and H4. The report therefore gives all four models with history and every per-project test.
+
+\textit{Conclusion validity.} Runs of one project are related, so the intervals and tests used whole projects. With 28 projects, small differences cannot be told apart.
+
+\textit{External validity.} The 32 projects are large, active and open source. The data covers 14 months, but unevenly: the eligible runs of 14 projects span more than 54 weeks, those of VS Code span only 1.4, and Go has a single one.
+
+\textit{Data and use.} The dataset has no build logs, test results or changed file types, so features of those kinds were not tested. With 72\% false alarms, the model suits a review queue only.
+
+\section{Conclusion}
+\textit{Findings.} This project moved first-failure prediction from Travis CI to GitHub Actions, one workflow at a time. Every-run accuracy was misleading: always predicting a pass was 94.1\% accurate and the copy rule 94.8\%, yet neither caught a first failure. On the honest target, a neural network with leakage-safe history features reached an average precision of 0.235 on unseen projects, about nine times random, with 27.8\% precision and 39.1\% recall. It could not be told apart from the random forest or the logistic regression, and XGBoost was ahead by a median of 0.007 per project. The history of the workflow, not the model and not the change itself, carried the signal. All four strong models missed the same 49\% of first failures, so better features promise more than a better model. Platt scaling turned the scores into usable risks.
+
+\textit{Limitations.} The network missed 61\% of first failures and raised no alarm when a workflow had no failure in its last 20 runs. Nearly three of four alarms were false. The main model was chosen for study and not for its score, and it showed no advantage over a linear model. All results come from 32 large open-source projects, so small or private projects, other CI services and later periods remain untested.
+
+\textit{Future work.} Four steps remain. First, an external test can score the frozen model on public repositories outside the 32, with runs pulled from the GitHub API. Second, the model needs a check on small and private projects. Third, stable workflows and pull requests need new features, such as test results and changed file types, because the current model missed most first failures there. Fourth, a warning inside CI can score each run before it starts and flag the riskiest 1\% for review.
+
+\begin{thebibliography}{99}
+\bibitem{sanusi} F. A. Sanusi and J. O. Faruna, ``An empirical dataset combining repository metrics and pipeline workflows for predictive software analytics,'' \emph{Data in Brief}, vol. 68, Art. no. 113128, 2026, doi: 10.1016/j.dib.2026.113128. Dataset: Mendeley Data, V1, doi: 10.17632/mggwn7rj9f.1.
+\bibitem{mishra} L. N. Mishra, A. Rangari, S. Nagrare, and S. K. Nayak, ``A taxonomy for detecting and preventing temporal data leakage in machine learning-based build prediction: A dual-platform empirical validation,'' \emph{PLOS ONE}, vol. 21, no. 5, Art. no. e0340167, 2026, doi: 10.1371/journal.pone.0340167.
+\bibitem{li} J. Li, Y. Zhang, T. Wang, and Y. Wu, ``GHA-BFP: Framework for automated build failure prediction in GitHub Actions,'' in \emph{Proc. 31st Asia-Pacific Softw. Eng. Conf. (APSEC)}, 2024, pp. 472--476, doi: 10.1109/APSEC65559.2024.00062.
+\bibitem{saidani} I. Saidani, A. Ouni, and M. W. Mkaouer, ``Improving the prediction of continuous integration build failures using deep learning,'' \emph{Automated Softw. Eng.}, vol. 29, no. 1, Art. no. 21, 2022, doi: 10.1007/s10515-021-00319-5.
+\bibitem{chen} B. Chen, L. Chen, C. Zhang, and X. Peng, ``BuildFast: History-aware build outcome prediction for fast feedback and reduced cost in continuous integration,'' in \emph{Proc. 35th IEEE/ACM Int. Conf. Automated Softw. Eng. (ASE)}, 2020, pp. 42--53, doi: 10.1145/3324884.3416616.
+\bibitem{talebzadeh} A. Talebzadeh Bardsiri, T. Mens, A. Decan, T. Degueule, and J.-R. Falleri, ``Stuck on red? Understanding GitHub Actions failing streaks,'' 2026, arXiv:2610.41863.
+\bibitem{raven} G. Sun, S. Habchi, and S. McIntosh, ``RavenBuild: Context, relevance, and dependency aware build outcome prediction,'' \emph{Proc. ACM Softw. Eng.}, vol. 1, no. FSE, pp. 996--1018, 2024, doi: 10.1145/3643771.
+\bibitem{kaufman} S. Kaufman, S. Rosset, C. Perlich, and O. Stitelman, ``Leakage in data mining: Formulation, detection, and avoidance,'' \emph{ACM Trans. Knowl. Discovery Data}, vol. 6, no. 4, Art. no. 15, 2012, doi: 10.1145/2382577.2382579.
+\bibitem{jin} X. Jin and F. Servant, ``A cost-efficient approach to building in continuous integration,'' in \emph{Proc. 42nd Int. Conf. Softw. Eng. (ICSE)}, 2020, pp. 13--25, doi: 10.1145/3377811.3380437.
+\bibitem{hong} Y. Hong et al., ``Practitioners' challenges and perceptions of CI build failure predictions at Atlassian,'' in \emph{Companion Proc. 32nd ACM Int. Conf. Found. Softw. Eng. (FSE)}, 2024, pp. 370--381, doi: 10.1145/3663529.3663856.
+\bibitem{precisebuildskip} X. Jin and F. Servant, ``Which builds are really safe to skip? Maximizing failure observation for build selection in continuous integration,'' \emph{J. Syst. Softw.}, vol. 188, Art. no. 111292, 2022, doi: 10.1016/j.jss.2022.111292.
+\bibitem{hybridcisave} X. Jin and F. Servant, ``HybridCISave: A combined build and test selection approach in continuous integration,'' \emph{ACM Trans. Softw. Eng. Methodol.}, vol. 32, no. 4, pp. 1--39, 2023, doi: 10.1145/3576038.
+\bibitem{golzadeh} M. Golzadeh, A. Decan, and T. Mens, ``On the rise and fall of CI services in GitHub,'' in \emph{Proc. IEEE Int. Conf. Softw. Anal., Evol. Reeng. (SANER)}, 2022, pp. 662--672, doi: 10.1109/SANER53432.2022.00084.
+\bibitem{breiman} L. Breiman, ``Random forests,'' \emph{Mach. Learn.}, vol. 45, no. 1, pp. 5--32, 2001, doi: 10.1023/A:1010933404324.
+\bibitem{xgboost} T. Chen and C. Guestrin, ``XGBoost: A scalable tree boosting system,'' in \emph{Proc. 22nd ACM SIGKDD Int. Conf. Knowl. Discovery Data Mining}, 2016, pp. 785--794, doi: 10.1145/2939672.2939785.
+\bibitem{grinsztajn} L. Grinsztajn, E. Oyallon, and G. Varoquaux, ``Why do tree-based models still outperform deep learning on typical tabular data?,'' in \emph{Proc. NeurIPS Datasets and Benchmarks Track}, 2022.
+\bibitem{rumelhart} D. E. Rumelhart, G. E. Hinton, and R. J. Williams, ``Learning representations by back-propagating errors,'' \emph{Nature}, vol. 323, pp. 533--536, 1986.
+\bibitem{kingma} D. P. Kingma and J. Ba, ``Adam: A method for stochastic optimization,'' in \emph{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2015.
+\bibitem{he} K. He, X. Zhang, S. Ren, and J. Sun, ``Delving deep into rectifiers: Surpassing human-level performance on ImageNet classification,'' in \emph{Proc. IEEE Int. Conf. Comput. Vis. (ICCV)}, 2015, pp. 1026--1034, doi: 10.1109/ICCV.2015.123.
+\bibitem{platt} J. C. Platt, ``Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods,'' in \emph{Advances in Large Margin Classifiers}, A. J. Smola, P. Bartlett, B. Sch\"olkopf, and D. Schuurmans, Eds. Cambridge, MA, USA: MIT Press, 1999, pp. 61--74.
+\bibitem{davis} J. Davis and M. Goadrich, ``The relationship between precision-recall and ROC curves,'' in \emph{Proc. 23rd Int. Conf. Mach. Learn. (ICML)}, 2006, pp. 233--240, doi: 10.1145/1143844.1143874.
+\bibitem{saito} T. Saito and M. Rehmsmeier, ``The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets,'' \emph{PLOS ONE}, vol. 10, no. 3, Art. no. e0118432, 2015, doi: 10.1371/journal.pone.0118432.
+\bibitem{wilcoxon} F. Wilcoxon, ``Individual comparisons by ranking methods,'' \emph{Biometrics Bull.}, vol. 1, no. 6, pp. 80--83, 1945.
+\bibitem{holm} S. Holm, ``A simple sequentially rejective multiple test procedure,'' \emph{Scand. J. Statist.}, vol. 6, no. 2, pp. 65--70, 1979.
+\bibitem{niculescu} A. Niculescu-Mizil and R. Caruana, ``Predicting good probabilities with supervised learning,'' in \emph{Proc. 22nd Int. Conf. Mach. Learn. (ICML)}, 2005, pp. 625--632, doi: 10.1145/1102351.1102430.
+\bibitem{wohlin} C. Wohlin, P. Runeson, M. H\"ost, M. C. Ohlsson, B. Regnell, and A. Wessl\'en, \emph{Experimentation in Software Engineering}. Berlin, Germany: Springer, 2012.
+\bibitem{cawley} G. C. Cawley and N. L. C. Talbot, ``On over-fitting in model selection and subsequent selection bias in performance evaluation,'' \emph{J. Mach. Learn. Res.}, vol. 11, pp. 2079--2107, 2010.
+\end{thebibliography}
+\end{document}
