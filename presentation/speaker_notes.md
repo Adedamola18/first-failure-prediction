@@ -162,97 +162,99 @@ Q. How do you make sure that no feature sees the future? A. Automated tests rebu
 
 1. THE TASK. This is the whole method on one slide. The task is binary classification: is this run the first failure, 1, or not, 0.
 
-2. THE MODEL. The model is logistic regression. It gives a probability of failure, not just yes or no, so a team can choose how many alarms it wants.
+2. THE MODEL. The model is a neural network, a multilayer perceptron. The 31 features go in, two hidden layers of 64 and 32 neurons mix them, and one output neuron gives the probability of a first failure.
 
-3. HOW IT LEARNS. I train it with full-batch gradient descent, the method from class. It handles the class weights and the L2 penalty in one simple update.
+3. HOW IT LEARNS. I wrote the network by hand in numpy. Backpropagation gives the gradient of the error for every weight, and mini-batch gradient descent takes a small step downhill on each batch of runs. The class weights and the L2 penalty sit inside the loss.
 
-4. THE CHECK. As a check, I also solve the same loss with Newton-Raphson, the second method from the logistic regression lecture. The loss is a bowl with one bottom, so both routes must land on the same beta.
+4. THE CHECK. A network has no single answer to compare against, so I check the gradients instead. For each weight, I compare the backpropagation slope with a slope measured by nudging the weight up and down. The two agree to within 4.5 times 10 to the minus 8.
 
-5. MY BASELINES. The bottom row shows what I compare. The five models on one stem, M0 to M4, are my baselines. M0 always says pass. M1 copies the last result. M2 guesses at random. M3 is my logistic regression without the history features, close to what earlier work used. M4 is a random forest, a stronger model that can learn curved patterns.
+5. MY BASELINES. The bottom row shows what I compare. M0 always says pass. M1 copies the last result. M2 guesses at random. M3, labelled "No history", is the same network without the history features. M4 is a random forest and M5 is XGBoost, two strong tree models. M7 is the logistic regression from my proposal.
 
-6. MY FINAL MODEL. M5, on its own in blue, is my final model: logistic regression with all three groups of features. M5 against M3 shows what history adds. M5 against M4 shows whether a simple model is enough.
-
-IF ASKED.
-
-Q. Why not deep learning? A. Each run has 31 numbers, not images or text. Logistic regression gives a probability, its weights can be read, and its loss has one minimum, so training always finds the best answer. The random forest checks whether a more flexible model finds much more.
-
-Q. How do you choose lambda and the threshold? A. By 5-fold cross-validation on the training period only, from seven lambda values between 0.0001 and 100. The test data never chooses anything.
-
-Q. Is it all written by hand? A. Yes. Logistic regression, gradient descent and Newton are in numpy. scikit-learn is used only as a check and for the random forest.
-
-## Slide 11: How the model learns
-
-1. GUESS. This is full-batch gradient descent, as in class. Step one, the model makes a guess: p equals sigma of X beta.
-
-2. MEASURE THE ERROR. Step two, it measures the error, J of beta. That is the negative log-likelihood from class, with class weights and an L2 penalty added.
-
-3. STEP DOWNHILL. Step three, it takes a step downhill: beta becomes beta minus alpha times the gradient. The class weights make all the first failures together count as much as all the passing runs together, so the model cannot ignore the rare class.
-
-4. STEP SIZE AND STOPPING. The learning rate alpha starts at 1, which is safe because the features are standardised, and it is halved whenever a step would make the error go up. Training stops once beta changes by less than 10 to the minus 6, the stopping rule from class, or after 5,000 steps.
-
-5. THE PICTURE. In the picture, the orange dots are the gradient-descent steps, 127 of them for my final model. The blue dashed jumps are the Newton-Raphson steps, only 7, because Newton uses the curvature of the bowl as well as its slope.
-
-6. THE CHECK. For my final model, gradient descent takes 127 steps and Newton takes 7, and they land on the same beta within 0.001%. scikit-learn agrees with Newton to within 10 to the minus 7. That is how I know my gradient descent is correct.
+6. MY FINAL MODEL. M6, on its own in blue, is my final model: the neural network with all three groups of features. M6 against M3 shows what history adds. M6 against M4 and M5 shows how it compares with strong tree models, and M6 against M7 shows what the network adds over the model of my proposal.
 
 IF ASKED.
 
-Q. Why full batch and not stochastic? A. The training data fits in memory, about 116,000 runs by 31 features, so each step can use every run. The error then goes down at every step, and gradient descent reaches the same exact minimum as Newton.
+Q. Is the network the best model? A. No. The four history-based models are within 0.007 on average. Project by project, XGBoost is slightly ahead, in 21 of 28 projects (p = 0.021). The logistic regression of my proposal scores the same as the network: 0.228 against 0.235 (p = 0.90).
 
-Q. Why is the loss a bowl? A. Cross-entropy for logistic regression is convex, and the L2 penalty makes it strictly convex, so there is exactly one bottom, and the start point does not matter.
+Q. Why a neural network? A. The feedback on my proposal was that logistic regression is too simple and that I should use a more advanced model. I chose the network for that reason, not for its score. On this data it does not beat logistic regression, because two history features carry most of the signal.
 
-Q. Is the intercept penalised? A. No, only the weights.
+Q. Why not a CNN? A. A CNN looks for local patterns in grid data, such as images. Each run is one row of 31 numbers, so a multilayer perceptron is the right kind of network.
 
-Q. Why not use Newton for everything? A. Here Newton is cheap, so I use it to speed up the lambda search, but the final models are trained by gradient descent, the course method.
+Q. How do you choose the layer sizes? A. By cross-validation inside the training projects only: two sizes, five L2 strengths from 0.001 to 0.5, and 2, 5, 10 or 20 passes over the data. No fold chose 20 passes or a penalty above 0.01.
+
+Q. Is it all written by hand? A. The network, backpropagation and the training loop are in numpy. The random forest comes from scikit-learn and XGBoost from its own library.
+
+## Slide 11: How the network learns
+
+1. GUESS. Step one, the network makes a guess. Each hidden layer takes a weighted sum of the layer before and bends it with ReLU, which keeps positive values and sets negative ones to zero. The output neuron turns the last sum into a probability with sigma.
+
+2. MEASURE THE ERROR. Step two, it measures the error, J. That is the weighted cross-entropy from class, plus an L2 penalty on the weights. The class weights make all the first failures together count as much as all the passing runs together, so the network cannot ignore the rare class.
+
+3. BACKPROPAGATE, THEN STEP. Step three, backpropagation uses the chain rule to get the slope of the error for every weight, from the output back to the inputs. Then gradient descent takes a small step downhill. Each step uses a batch of 512 runs, and the Adam rule sets the size of each step.
+
+4. THE NUMBERS. The network scores 0.284 average precision on its own training runs and 0.235 on projects it never saw. That small gap means it does not just memorise. The random forest drops from 0.440 to 0.235, a much larger gap. The logistic regression of my proposal drops from 0.253 to 0.228, a smaller gap still, because it can only draw a straight line. The gradient check agrees to within 4.5 times 10 to the minus 8, so the backpropagation is correct.
+
+5. THE PICTURE. The picture shows the shape of the network: 31 inputs, two hidden layers of 64 and 32 neurons, and one output. Only a few circles of each layer are drawn.
+
+IF ASKED.
+
+Q. What settings did you choose? A. Cross-validation inside the training projects chose the settings in each fold: two hidden layers of 64 and 32 neurons in three of five folds (32 and 16 in the other two), an L2 strength of 0.01 in four of five (0.001 in the other), and 5 passes over the data in three folds (10 in the other two). The final scores average three training runs with different random starts.
+
+Q. Why so few passes? A. In every fold, 5 or 10 passes scored best on the validation projects. 20 passes never won.
+
+Q. Why Adam and not plain gradient descent? A. Adam is gradient descent with a step size for each weight, based on its recent gradients. It trains a network much faster and more reliably than one fixed step size.
+
+Q. Is the loss still a bowl with one bottom? A. No. A network's loss has many valleys, so two training runs can end at different weights. That is why the check compares gradients, not final weights, and why I average three runs.
 
 ## Slide 12: How I test it
 
-1. TEST 1, TOMORROW. I test the model in two ways, and both use 5-fold cross-validation. Test 1 asks: does it work tomorrow? The runs stay in time order. Each fold trains on earlier runs and checks on the next block. The last 15% of the timeline, the black block, is the final test, and I use it only once, at the very end. So the training set is the first 85%, 116,306 runs, and the test set is the last 15%, 20,525 runs.
+1. NO HOLD-OUT SET. I test the model with cross-validation over the whole dataset, all 136,831 runs, and I never keep a separate test set. Every run is tested once, by a model that never saw it.
 
-2. TEST 2, NEW PROJECTS. Test 2 asks: does it work on a new project? Each round holds out whole projects, about six at a time, and trains on the rest.
+2. THE MAIN TEST, NEW PROJECTS. The main test asks: does it work on a new project? The 32 projects are split into 5 groups of about six. Each round trains on four groups and tests on the fifth, so after five rounds every project has been tested once, by a model that never saw it. Inside each round, a second cross-validation on the training projects chooses the settings and the alarm threshold.
 
-3. NO SHUFFLING. I never shuffle the runs, because shuffling puts future runs into training.
+3. THE RESULT. Over all runs, 27.8% of the network's alarms are real first failures, and it catches 39.1% of all first failures. A random guess gets 2.8%, so more than 1 in 4 alarms is real instead of about 1 in 36.
 
-4. THE SCORE. I score the model by average precision. It measures how well the model ranks the real first failures above the other runs. Random guessing scores the share of first failures, about 2.8% overall.
+4. THE TIME CHECK. The second card asks: does it work tomorrow? The runs stay in time order. Each round trains on earlier runs and tests on the next block, so the model never learns from the future. The network averages 0.246 average precision there, 10.5 times better than random. A second time check, inside each project, gives 0.276, 10.1 times random.
 
-5. ALERT BUDGET. I also ask a practical question: if a team looks only at the top 1% or 5% of runs, how many of those are real first failures?
+5. THE SCORE. I score the models by average precision. It measures how well a model ranks the real first failures above the other runs. Random guessing scores the share of first failures, about 2.8%.
 
-6. THE RESULT. The bottom row of each card is my final model, M5. On the test set, 20.1% of its alarms are real first failures, and it catches 35.7% of all first failures. A random guess gets 1.6%, so about 1 in 5 alarms is real instead of about 1 in 60. On new projects, precision is 27.6% and recall is 38.7%, against 2.8% for a random guess.
+6. ALERT BUDGET. I also ask a practical question: if a team looks only at the top 1% or 5% of runs, how many of those are real first failures? For the network, 40.9% of the top 1% are real, and 25.2% of the top 5%.
 
 IF ASKED.
 
-Q. How does the model decide when to raise an alarm? A. I chose the threshold with the best F1 on the validation folds of the training period, before I looked at the test set.
+Q. Why no separate test set? A. Cross-validation tests every run once, so the result uses all the data instead of one slice. A run is never scored by a model that trained on it.
 
-Q. Why is Test 2 higher than Test 1? A. First failures are more common in the held-out projects, 2.8% against 1.6%, so a high precision is easier there. Against a random guess, Test 1 is about 13 times better and Test 2 about 10 times better.
+Q. Why group by project? A. Runs of the same project are alike. A random split puts the same project in training and in testing, so the score comes out too high.
 
-Q. Why do you need a training set and a test set at all? A. A model always looks better on the data it learned from, because it can memorise that data. My goal is to predict future runs, so the test set plays the role of the future: runs the model never saw. Training folds teach the model, validation folds choose lambda and the threshold, and the test set gives one honest score, used once.
+Q. How do you choose the settings without leaking? A. Inside each round, a 3-fold cross-validation grouped by project, on the training projects only, chooses the settings and the threshold. The held-out projects play no part in any choice.
 
-Q. Is cross-validation not enough? A. Not on its own. Cross-validation chooses my settings, so its score is already used up by those choices. The test set is the one score that no decision touched.
+Q. How does the network compare with the other models? A. On average the random forest scores 0.235, XGBoost 0.230, the network 0.235 and the logistic regression 0.228. Project by project, the random forest is not significantly different (p = 0.53), XGBoost is slightly ahead in 21 of 28 projects (p = 0.021), and the logistic regression is the same (p = 0.90).
 
-Q. Is random guessing the same in the final test? A. No. First failures are rarer in the last months, about 1.6%, so I always compare a score with the random level of the same test set.
+Q. How many alarms would a team see? A. At its threshold, about 91 a week over all 32 projects, a median of about 2.6 per project per week.
 
-Q. How do you know that a difference is real? A. I compare models project by project with a Wilcoxon signed-rank test, and I correct for many comparisons with the Holm method. I also report 95% intervals from 1,000 bootstrap resamples of whole projects, because runs from the same project are not independent.
-
-Q. In Test 2, where do you tune lambda? A. Inside the training projects only, with a second grouped split, so the held-out projects stay unseen.
+Q. How do you know that a difference is real? A. I compare models project by project with a Wilcoxon signed-rank test and correct for many comparisons with the Holm method. I also report 95% intervals from 1,000 bootstrap resamples of whole projects.
 
 ## Slide 13: What I found
 
-1. THE IDEA TESTS. Before testing, I wrote down five hypotheses. The first three test the idea. H1: high accuracy comes mostly from copying the last result. H2: the model beats random guessing on first failures. H3: the workflow's recent history helps, which I test by comparing the model with and without the history features.
+1. THE IDEA TESTS. Before testing, I wrote down five hypotheses. The first three test the idea. H1: high accuracy comes mostly from copying the last result. H2: the model beats random guessing on first failures. H3: the workflow's recent history helps, which I test by comparing the network with and without the history features.
 
-2. THE LIMIT TESTS. The last two test where it stops working. H4: the model does worse on projects it has never seen. H5: failures with no code change stay hard to predict, for example a flaky test or an outside service that is down. About 14% of first failures happen on the same commit as the previous passing run.
+2. THE LIMIT TESTS. The last two test where it stops working. H4: the model does worse on projects it has never seen. H5: failures with no code change stay hard to predict, for example a flaky test or an outside service that is down.
 
-3. WHAT I FOUND. H1, H2 and H3 are supported. Copying the last result gives high accuracy but catches no first failures. History is what makes the model work. H4 holds only partly. The raw score is higher on new projects, because first failures are more common there, but the model is less far ahead of random. H5 is not supported, which is good news: the model finds failures with no code change about 13 times better than random.
+3. WHAT I FOUND. H1, H2 and H3 are supported. Copying the last result gives 94.8% accuracy but catches no first failures. History is what makes the model work: without it the network scores 0.041, with it 0.235. H4 is not supported. The network is 8.8 times better than random on new projects against 10.1 times on later runs of the same projects, a 13% drop, below the 25% I set in advance. H5 is not supported, which is good news: the network finds failures with no code change about 17 times better than random. Most of them come from scheduled and other automatic triggers, not from recent failures.
 
 IF ASKED.
 
-Q. So, did it work? A. Yes. On the test set, about 1 in 5 alarms is a real first failure, against about 1 in 60 for a random guess. It catches about a third of all first failures.
+Q. So, did it work? A. Yes. Over all runs, more than 1 in 4 alarms is a real first failure, against about 1 in 36 for a random guess. It catches almost 40% of all first failures.
 
-Q. Why is H4 only partly supported? A. Average precision is higher on new projects, 0.227 against 0.178, but first failures are also more common there. Compared with a random guess, the model drops from 11.4 times better to 8.6 times better. So it is weaker on new projects, but not by much.
+Q. Why is H4 not supported? A. The network does a little worse on new projects than on later runs of known projects, but the drop is 13%, smaller than the 25% I set as the bar. The skill transferred better than I expected.
+
+Q. Where do the H1 numbers come from? A. From all 145,455 pass and fail runs. Copying the last result is right 94.8% of the time and catches no first failures. A network trained to predict every run reaches 95.8% and catches 460.
 
 Q. Why include hypotheses that can fail? A. A clear limit is also a result. H4 and H5 tell a team where not to trust the model.
 
 ## Slide 14: What I do differently
 
-1. THE SUMMARY. This slide puts my project side by side with the closest study, Jin and Servant, the only earlier work that predicts the first failure.
+1. THE SUMMARY. This slide puts my project side by side with the closest study, Jin and Servant, whose work predicts the first failure.
 
 2. PLATFORM. They used Travis CI. I use GitHub Actions, the CI service most projects use now.
 
@@ -260,7 +262,7 @@ Q. Why include hypotheses that can fail? A. A clear limit is also a result. H4 a
 
 4. FEATURES. Their tool skips builds, so past results were often unknown and they left them out. My model only warns, so every run still happens, and I add history features built only from finished runs.
 
-5. TESTING. They used random folds, so later builds could help train the model. I keep time order, and I also test on projects that the model never saw.
+5. TESTING. They used random folds, so later builds could help train the model. I use cross-validation grouped by project over all my runs, so the model is always tested on projects it never saw, and I check time order separately.
 
 6. THE POINT. So the model cannot look good by copying the last result, or by seeing the future.
 
@@ -268,7 +270,7 @@ Q. Why include hypotheses that can fail? A. A clear limit is also a result. H4 a
 
 IF ASKED.
 
-Q. Is logistic regression new? A. No. The algorithm is standard. What is new is the target on this platform, the per-workflow history features, and the stricter testing.
+Q. Is the neural network new? A. No. The network itself is standard. What is new is the target on this platform, the per-workflow history features, and the stricter testing.
 
 Q. What is your main contribution, in one line? A. Predicting the first failure on GitHub Actions, one workflow at a time, with history features from finished runs, tested so that the model cannot see the future.
 
@@ -278,7 +280,7 @@ Q. What is your main contribution, in one line? A. Predicting the first failure 
 
 2. SMALLER PROJECTS. All 32 projects are large open-source projects. Small and private projects can behave differently, so I want to check the model on them too.
 
-3. SCORES YOU CAN READ. The class weights push the scores up, so a score of 0.7 is not a 70% risk. Calibration fixes that, and then a team can read the number directly.
+3. QUIET FIRST FAILURES. The model warns mainly about workflows that failed recently. It caught none of the 228 first failures in workflows that had never failed, and few on pull requests. Test results and changed file types could describe those.
 
 4. A WARNING INSIDE CI. Finally, the model can run inside GitHub Actions itself. It scores each run before it starts and flags the riskiest 1% for a person to check.
 
@@ -288,6 +290,6 @@ IF ASKED.
 
 Q. Why not do the external test now? A. It needs the same data collection as the original dataset, with the commit details of every run, so it takes careful work. It is my next step.
 
-Q. How do you calibrate the scores? A. With Platt scaling or isotonic regression, fitted on the validation folds only, so the test set stays untouched.
+Q. Can a team read the score as a risk? A. Yes, after Platt scaling, which I fitted inside the training projects of each fold. The calibration error fell from 0.253 to 0.002, and the ranking did not change.
 
 Q. Does the model need retraining for a new project? A. No. For the external test the model stays frozen. A new project only needs its own past runs for the history features.
