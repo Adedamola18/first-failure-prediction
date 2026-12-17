@@ -9,7 +9,7 @@ Main model. M6, the neural network (the author's choice). M4, M5 and M6 are with
   and M6 overfits the least. Project by project, XGBoost is slightly ahead (two-sided test, recorded below).
 Time checks (H4). The final model under 5 forward-chaining folds inside each project (the H4 reference: later
   runs of known projects), and under 5 forward-chaining folds over the whole timeline.
-Baseline M7. Logistic regression, the Deliverable 2 model, tuned the same way (lambda grid from Deliverable 2).
+Baseline M7. Logistic regression, the first version's main model, tuned the same way (its original lambda grid).
 Calibration. Platt scaling fitted on each fold's inner validation scores, applied to the outer fold.
 Seed stability. The final network retrained with 5 seeds in every fold, each seed scored on its own.
 
@@ -38,7 +38,7 @@ EPOCHS = (2, 5, 10, 20)                    # the network's epoch count is tuned 
 GRIDS = {'mlp': [{'hidden': h, 'lam': lam} for h in [(32, 16), (64, 32)] for lam in (1e-3, 1e-2, 5e-2, 1e-1, 5e-1)],
          'rf': [{'min_samples_leaf': m} for m in (5, 20, 50)],
          'xgb': [{'max_depth': dd, 'n_estimators': n} for dd in (3, 6) for n in (200, 400)],
-         'lr': [{'lam': lam} for lam in (1e-4, 1e-3, 1e-2, 1e-1, 1.0, 10.0, 100.0)]}   # Deliverable 2: logspace(-4, 2, 7)
+         'lr': [{'lam': lam} for lam in (1e-4, 1e-3, 1e-2, 1e-1, 1.0, 10.0, 100.0)]}   # original grid: logspace(-4, 2, 7)
 INNER_FOLDS = 3
 SEEDS = (SEED, SEED + 1, SEED + 2)         # the final network averages three training runs
 EXTRA_SEEDS = (SEED + 3, SEED + 4)         # with SEEDS, five single-seed networks for the seed-stability check

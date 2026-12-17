@@ -106,7 +106,7 @@ def summary(raw, runs):
 
 
 def integrity(s):
-    """Return the Deliverable 1 figures that the rebuilt data does not reproduce (empty dict = all match)."""
+    """Return the published dataset counts that the rebuilt data does not reproduce (empty dict = all match)."""
     return {k: (s[k], v) for k, v in EXPECTED.items() if s[k] != v}
 
 
@@ -118,4 +118,4 @@ if __name__ == '__main__':
     for k, v in s.items():
         print(f'{k:36s} {v:.4f}' if isinstance(v, float) else f'{k:36s} {v}')
     bad = integrity(s)
-    print('integrity:', 'all Deliverable 1 counts reproduced' if not bad else f'MISMATCH {bad}')
+    print('integrity:', 'all published counts reproduced' if not bad else f'MISMATCH {bad}')

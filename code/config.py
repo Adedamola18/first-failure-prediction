@@ -11,7 +11,7 @@ RESULTS = ROOT / 'results'
 SEED = 42
 N_FOLDS = 5          # cross-validation folds, both protocols
 
-# Figures from the dataset description (Deliverable 1), which the integrity check must reproduce
+# Counts from the published dataset description, which the integrity check must reproduce
 EXPECTED = {
     'rows': 303_079,
     'columns': 38,

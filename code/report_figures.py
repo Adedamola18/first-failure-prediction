@@ -56,7 +56,7 @@ def arrow(ax, a, b, **kw):
 
 
 def fig_sequence():
-    """The eight curl/curl runs of the Deliverable 2 figure (pattern read from the data)."""
+    """The eight curl/curl runs of the run-sequence figure (pattern read from the data)."""
     pat = 'PPFFPPFP'
     fig = plt.figure(figsize=(COL, 0.5))
     ax = fig.add_axes([0, 0, 1, 1])

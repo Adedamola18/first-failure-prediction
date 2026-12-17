@@ -22,3 +22,23 @@ HANDOFF.md
 results_backup_*/
 submission/
 report/*copy.pdf
+
+# Coursework files kept locally, outside the repository
+COMP*.pdf
+deliverable2/
+presentation/
+report/
+
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.synctex.gz
+
+# Editors, notebooks and local settings
+.vscode/
+.idea/
+.ipynb_checkpoints/
+.env
+venv/
+*.egg-info/

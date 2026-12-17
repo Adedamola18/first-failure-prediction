@@ -1,4 +1,4 @@
-"""The ablations from Deliverable 2, on the final model, all under grouped 5-fold cross-validation over all runs.
+"""The planned ablations, run on the final model, all under grouped 5-fold cross-validation over all runs.
 
 Each variant changes one thing about the final model (read from results/cv_results.json, with its most often
 chosen settings) and is scored by the same grouped cross-validation, so every run is tested once.

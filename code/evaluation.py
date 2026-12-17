@@ -126,7 +126,7 @@ def holm(pvalues):
 
 
 def evaluate(y, s, groups=None, thr=None, n_boot=1000, seed=SEED):
-    """All Deliverable 2 metrics for one model on one test set, with 95% bootstrap intervals."""
+    """All metrics for one model on one test set, with 95% bootstrap intervals."""
     y, s = np.asarray(y), np.asarray(s)
     prevalence = float(y.mean())
     ap = average_precision(y, s)

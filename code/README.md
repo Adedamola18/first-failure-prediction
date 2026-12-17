@@ -1,6 +1,4 @@
-# Predicting the First Failure in GitHub Actions
-
-COMP-5011 Final Project · Damola Olutoke · Student ID 1348610.
+# Predicting the First Failure in GitHub Actions: code
 
 ## How to reproduce
 
@@ -29,7 +27,7 @@ You need Python 3.14. Run these commands in the `code/` folder.
    ./run_all.sh
    ```
 
-5. Compare the scores with the report. The main scores are in `results/cv_results.json`, under `summary`. The figures are in `results/report_figures/`.
+5. Compare the scores with the [paper](../paper/paper.pdf). The main scores are in `results/cv_results.json`, under `summary`. The figures are in `results/report_figures/`.
 
 ---
 
@@ -47,8 +45,8 @@ You need Python 3.14. Run these commands in the `code/` folder.
 | 6 | `analysis.py` | Error analysis and feature importance of M6 | 37 s |
 | 7 | `ablations.py` | Changes one part of M6 at a time and scores it again | about 9 min |
 | 8 | `jin_servant.py` | Scores a two-feature version of the Jin and Servant (2020) predictor | 27 s |
-| 9 | `extra_checks.py` | Seven checks behind statements in the report | 58 s |
-| 10 | `report_figures.py` | Draws the report figures from the saved results | 3 s |
+| 9 | `extra_checks.py` | Seven checks behind statements in the paper | 58 s |
+| 10 | `report_figures.py` | Draws the paper figures from the saved results | 3 s |
 
 ---
 
@@ -84,8 +82,8 @@ code/
 ├── analysis.py          Error analysis
 ├── ablations.py         Ablations
 ├── jin_servant.py       Comparison with earlier work
-├── extra_checks.py      Extra checks for the report
-├── report_figures.py    Report figures
+├── extra_checks.py      Extra checks for the paper
+├── report_figures.py    Paper figures
 ├── tests/               Automated tests
 ├── data/                The dataset (not included)
 └── results/             Scores and figures that the scripts write

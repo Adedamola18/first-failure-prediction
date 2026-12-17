@@ -1,4 +1,4 @@
-"""Checks behind seven statements of the report. Run after experiments.py. Writes results/extra_checks.json.
+"""Checks behind seven statements of the paper. Run after experiments.py. Writes results/extra_checks.json.
 
 1. Untrained networks: random weights, no labels. Shows how high a random function of the features can score, which is the
    explanation given for the shuffled-label check.

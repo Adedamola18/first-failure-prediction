@@ -7,7 +7,7 @@ M3  neural network        change and trigger features only (groups A and B): wha
 M4  random forest         groups A, B and C, scikit-learn
 M5  XGBoost               groups A, B and C
 M6  neural network        groups A, B and C
-M7  logistic regression   groups A, B and C, full-batch gradient descent (the Deliverable 2 model, kept as a baseline)
+M7  logistic regression   groups A, B and C, full-batch gradient descent (the first version's main model, kept as a baseline)
 
 The neural network (MLP) minimises the class-weighted log loss plus an L2 penalty on its weights.
 Backpropagation gives the gradients and mini-batch gradient descent (Adam steps) trains it.
@@ -106,7 +106,7 @@ class MLP:
 
 
 class LogisticRegressionGD:
-    """M7, the Deliverable 2 model: class-weighted, L2-regularised logistic regression, written by hand in numpy.
+    """M7, the first version's main model: class-weighted, L2-regularised logistic regression, written by hand in numpy.
 
         p = sigma(X beta),  J = (1/n) sum_i c_i CE_i + (lambda/2) ||beta[1:]||^2,  grad J = (1/n) X^T [c * (p - y)] + lambda * beta
     Full-batch gradient descent: alpha starts at 1.0 and is halved when a step would raise J.

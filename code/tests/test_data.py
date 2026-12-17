@@ -31,7 +31,7 @@ def labelled(rows):
     return add_labels(order_runs(pass_fail_runs(make_raw(rows))))
 
 
-def test_worked_example_from_deliverable_2():
+def test_worked_example():
     out = ['success', 'success', 'failure', 'failure', 'success', 'success']
     runs = labelled([(1, i, i + 1, c) for i, c in enumerate(out)])
     assert runs['eligible'].tolist() == [False, True, True, False, False, True]
@@ -66,7 +66,7 @@ def test_rerun_keeps_its_place_by_creation_time():
 
 
 @pytest.mark.skipif(not DATA_PATH.exists(), reason='dataset not available')
-def test_full_data_reproduces_deliverable_1():
+def test_full_data_reproduces_published_counts():
     raw, runs = build()
     s = summary(raw, runs)
     assert integrity(s) == {}
