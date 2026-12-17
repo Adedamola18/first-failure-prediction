@@ -165,28 +165,27 @@ def brute_force_history(runs, i):
 
  
 def shuffled_label_check(runs, feats, seed=SEED):
-    """Leakage test 2: with the training labels permuted, test average precision must fall to the test prevalence."""
-    from sklearn.linear_model import LogisticRegression
-    from sklearn.metrics import average_precision_score
-    from sklearn.preprocessing import StandardScaler
+    """Leakage test 2: grouped 5-fold cross-validation over all eligible runs, training labels permuted in every fold.
+
+    With permuted labels the pooled average precision must fall to the prevalence; with the true labels it must not.
+    """
+    from evaluation import average_precision
+    from models import class_weights, xgboost
+    from splits import protocol_b
 
     elig = runs['eligible'].to_numpy()
-    X = feats.to_numpy()[elig]
-    y = runs['y'].to_numpy()[elig]
-    t = runs['created_at'].to_numpy()[elig]
-    order = np.argsort(t, kind='mergesort')
-    cut = int(len(order) * 0.85)
-    tr, te = order[:cut], order[cut:]
-    scaler = StandardScaler().fit(X[tr])
-
-    def ap(labels):
-        m = LogisticRegression(class_weight='balanced', max_iter=2000).fit(scaler.transform(X[tr]), labels)
-        return float(average_precision_score(y[te], m.predict_proba(scaler.transform(X[te]))[:, 1]))
-
+    X, y, repo = feats.to_numpy(dtype=float)[elig], runs['y'].to_numpy()[elig], runs['repo'].to_numpy()[elig]
     rng = np.random.default_rng(seed)
-    return {'test_prevalence': float(y[te].mean()),
-            'ap_shuffled_labels': ap(rng.permutation(y[tr])),
-            'ap_true_labels': ap(y[tr])}
+
+    def cv_ap(shuffle):
+        s = np.zeros(len(y))
+        for tr, te in protocol_b(repo):
+            labels = rng.permutation(y[tr]) if shuffle else y[tr]
+            s[te] = xgboost(n_estimators=200).fit(X[tr], labels, sample_weight=class_weights(labels)).predict_proba(X[te])[:, 1]
+        return average_precision(y, s)
+
+    return {'model': 'XGBoost', 'protocol': 'grouped 5-fold cross-validation over all eligible runs',
+            'prevalence': float(y.mean()), 'ap_shuffled_labels': cv_ap(True), 'ap_true_labels': cv_ap(False)}
 
 
 if __name__ == '__main__':

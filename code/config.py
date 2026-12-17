@@ -10,7 +10,6 @@ RESULTS = ROOT / 'results'
 
 SEED = 42
 N_FOLDS = 5          # cross-validation folds, both protocols
-TEST_FRACTION = 0.15  # Protocol A: the final 15% of runs, by time, tested once
 
 # Figures from the dataset description (Deliverable 1), which the integrity check must reproduce
 EXPECTED = {

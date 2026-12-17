@@ -13,3 +13,12 @@ code/results/features.pkl
 
 # macOS
 .DS_Store
+
+# Rebuilt by code/experiments.py (out-of-fold scores for analysis.py)
+code/results/cv_oof.npz
+
+# Local working files (notes, backups, submission copies)
+HANDOFF.md
+results_backup_*/
+submission/
+report/*copy.pdf

@@ -9,7 +9,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from config import DATA_PATH  # noqa: E402
 from data import add_labels, build, order_runs, pass_fail_runs  # noqa: E402
-from features import A_COLS, B_COLS, C_COLS, brute_force_history, build_features, history_features, shuffled_label_check  # noqa: E402
+from features import (A_COLS, B_COLS, C_COLS, brute_force_history, build_features, history_features, ns,  # noqa: E402
+                      repo_prior_onset, shuffled_label_check)
 from test_data import make_raw  # noqa: E402
 
 HIST = ['fail_rate_5', 'fail_rate_10', 'fail_rate_20', 'fail_ewma', 'log_runs_since_fail']
@@ -61,7 +62,22 @@ def test_leakage_1_changing_later_outcomes_does_not_change_a_row(full):
         assert np.allclose(again.loc[i, cols].to_numpy(dtype=float), feats.loc[i, cols].to_numpy(dtype=float)), i
 
 
+def test_leakage_1_repository_features_ignore_outcomes_unknown_at_creation(full):
+    """The two project-level features: flipping every outcome in the project that was unknown at creation changes nothing."""
+    runs, feats = full
+    rng = np.random.default_rng(2)
+    cols = ['repo_prior_onset_rate', 'log_repo_prior_eligible']
+    for i in rng.choice(runs.index[runs['eligible']], size=15, replace=False):
+        repo = runs[runs['repo'] == runs.loc[i, 'repo']].copy()
+        later = repo['updated_at'] >= runs.loc[i, 'created_at']
+        repo.loc[later, 'fail'] = ~repo.loc[later, 'fail']
+        repo = add_labels(repo.drop(columns=['prev_fail', 'eligible', 'y', 'same_commit']))
+        again = repo_prior_onset(repo, ns(repo['created_at']), ns(repo['updated_at']))
+        assert np.allclose(again[repo.index.get_loc(i)], feats.loc[i, cols].to_numpy(dtype=float)), i
+
+
 def test_leakage_2_shuffled_labels_fall_to_the_prevalence(full):
     runs, feats = full
     r = shuffled_label_check(runs, feats)
-    assert r['ap_shuffled_labels'] < 1.5 * r['test_prevalence'], r
+    assert r['ap_shuffled_labels'] < 1.5 * r['prevalence'], r
+    assert r['ap_true_labels'] > 5 * r['prevalence'], r

@@ -1,30 +1,44 @@
-"""Phase 4: the two evaluation protocols. All splits return positions into the eligible-run arrays.
+"""The cross-validation splits. All splits return positions into the eligible-run arrays.
 
-Protocol A (does it work tomorrow?): the final 15% of runs by creation time is the test set, used once.
-  Lambda and the threshold are tuned by 5-fold forward-chaining cross-validation on the first 85%:
-  each fold trains on earlier runs and validates on the block that follows.
-Protocol B (does it work on a new project?): grouped 5-fold cross-validation with the repository as
-  the group, so each fold holds out whole repositories. Tuning inside a fold uses the training
-  repositories only, again grouped by repository.
-No split shuffles runs, because a shuffled split puts future runs into training.
+There is no separate hold-out set: every evaluation is cross-validation over all eligible runs.
+Main protocol (protocol_b): 5-fold cross-validation grouped by repository, so each fold holds out whole
+  repositories and every run is tested exactly once. Tuning inside a fold uses only that fold's
+  training repositories, again grouped by repository (protocol_b_inner).
+Time check (time_folds): 5-fold forward-chaining over the whole timeline. Each fold trains on earlier
+  runs and tests on the next block, so the earliest block is never tested.
+Time check within projects (within_project_time_folds): the same, but the blocks are cut inside each project.
+No split shuffles runs, because a shuffled split puts future runs and the same project into training.
 """
 import numpy as np
 from sklearn.model_selection import GroupKFold, TimeSeriesSplit
 
-from config import N_FOLDS, TEST_FRACTION
+from config import N_FOLDS
 
 
 def time_order(times):
     return np.argsort(np.asarray(times), kind='mergesort')
 
 
-def protocol_a(times, test_fraction=TEST_FRACTION, n_folds=N_FOLDS):
-    """Return (dev, test, folds). folds = [(train, val), ...], forward-chaining inside dev."""
+def time_folds(times, n_folds=N_FOLDS):
+    """Forward-chaining folds over all runs: [(train, test), ...], each test block later than its training runs."""
     order = time_order(times)
-    cut = int(len(order) * (1 - test_fraction))
-    dev, test = order[:cut], order[cut:]
-    folds = [(dev[tr], dev[va]) for tr, va in TimeSeriesSplit(n_splits=n_folds).split(dev)]
-    return dev, test, folds
+    return [(order[tr], order[te]) for tr, te in TimeSeriesSplit(n_splits=n_folds).split(order)]
+
+
+def within_project_time_folds(times, groups, n_folds=N_FOLDS):
+    """Forward-chaining folds inside each project: [(train, test), ...].
+
+    Each project's runs are cut, in time order, into n_folds + 1 equal blocks. Fold k tests block k of every
+    project and trains on the earlier blocks of every project, so every tested run is later than its project's
+    training runs, and the first block of each project is never tested.
+    """
+    times, groups = np.asarray(times), np.asarray(groups)
+    block = np.zeros(len(times), int)
+    for g in np.unique(groups):
+        idx = np.flatnonzero(groups == g)
+        for b, part in enumerate(np.array_split(idx[np.argsort(times[idx], kind='mergesort')], n_folds + 1)):
+            block[part] = b
+    return [(np.flatnonzero(block < k), np.flatnonzero(block == k)) for k in range(1, n_folds + 1)]
 
 
 def protocol_b(groups, n_folds=N_FOLDS):

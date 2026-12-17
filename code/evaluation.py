@@ -49,6 +49,30 @@ def at_threshold(y, s, thr):
     return {'precision': float(precision), 'recall': float(recall), 'f1': float(f1), 'flagged': int(flag.sum())}
 
 
+def brier(y, p):
+    """Mean squared gap between the predicted probability and the outcome."""
+    return float(np.mean((np.asarray(p, float) - np.asarray(y, float)) ** 2))
+
+
+def expected_calibration_error(y, p, bins=10):
+    """Run-weighted mean gap between predicted and observed onset rates, in equal-count bins of the score."""
+    y, p = np.asarray(y, float), np.asarray(p, float)
+    parts = np.array_split(np.argsort(p, kind='mergesort'), bins)
+    return float(sum(len(b) * abs(p[b].mean() - y[b].mean()) for b in parts) / len(y))
+
+
+def fit_platt(y, s):
+    """Platt scaling: a one-feature logistic regression on logit(score), fitted on validation scores.
+
+    Returns a function that maps scores to calibrated probabilities. The map rises with the score,
+    so ranking metrics (average precision, precision at a budget) do not change.
+    """
+    from sklearn.linear_model import LogisticRegression
+    logit = lambda s: np.log(np.clip(s, 1e-9, 1 - 1e-9) / (1 - np.clip(s, 1e-9, 1 - 1e-9)))[:, None]
+    m = LogisticRegression(C=1e6).fit(logit(np.asarray(s, float)), np.asarray(y))
+    return lambda s: m.predict_proba(logit(np.asarray(s, float)))[:, 1]
+
+
 def bootstrap_ci(y, s, metric, n_boot=1000, seed=SEED, groups=None, level=0.95):
     """Percentile bootstrap interval for metric(y, s).
 
@@ -191,33 +215,28 @@ def plot_per_repo(ap_by_repo, prevalence_by_repo, path, title='Average precision
 
 
 if __name__ == '__main__':
-    # Smoke run of the evaluation code on real data. The scorer is a stand-in (scikit-learn logistic
-    # regression); the project's own models come in Phase 5.
+    # Smoke run of the evaluation code on real data, with XGBoost as a stand-in scorer under grouped cross-validation.
     import json
-    from sklearn.linear_model import LogisticRegression
-    from sklearn.preprocessing import StandardScaler
     from config import RESULTS
     from features import A_COLS, B_COLS, C_COLS
-    from splits import protocol_a, protocol_b
+    from models import class_weights, xgboost
+    from splits import protocol_b
 
     cols = A_COLS + B_COLS + C_COLS
     d = pd.read_pickle(RESULTS / 'features.pkl')
     d = d[d['eligible']].reset_index(drop=True)
     X, y, repo = d[cols].to_numpy(), d['y'].to_numpy(), d['repo'].to_numpy()
-    dev, test, folds = protocol_a(d['created_at'])
-    sc = StandardScaler().fit(X[dev])
-    m = LogisticRegression(class_weight='balanced', max_iter=3000).fit(sc.transform(X[dev]), y[dev])
-    s = m.predict_proba(sc.transform(X[test]))[:, 1]
-    report = {'stand_in_model_protocol_a': evaluate(y[test], s, thr=threshold_for_budget(s, 0.05)),
-              'repo_cluster_ci': bootstrap_ci(y[test], s, average_precision, groups=repo[test]),
-              'protocol_a_folds': [{'train': len(tr), 'val': len(va), 'val_onsets': int(y[va].sum())} for tr, va in folds],
-              'protocol_b_folds': [{'test_repos': int(len(set(repo[te]))), 'test_runs': len(te), 'test_onsets': int(y[te].sum())}
-                                   for _, te in protocol_b(repo)]}
+    s = np.zeros(len(y))
+    folds = protocol_b(repo)
+    for tr, te in folds:
+        s[te] = xgboost(n_estimators=200).fit(X[tr], y[tr], sample_weight=class_weights(y[tr])).predict_proba(X[te])[:, 1]
+    report = {'stand_in_model_grouped_cv': evaluate(y, s, thr=threshold_for_budget(s, 0.05)),
+              'repo_cluster_ci': bootstrap_ci(y, s, average_precision, groups=repo),
+              'folds': [{'test_repos': int(len(set(repo[te]))), 'test_runs': len(te), 'test_onsets': int(y[te].sum())} for _, te in folds]}
     figs = RESULTS / 'figures'
     figs.mkdir(parents=True, exist_ok=True)
-    plot_pr_curves({'stand-in logistic regression': (y[test], s)}, figs / 'phase4_smoke_pr.png')
-    plot_calibration(y[test], s, figs / 'phase4_smoke_calibration.png')
-    prev = pd.Series(y[test]).groupby(repo[test]).mean()
-    plot_per_repo(per_repo_ap(y[test], s, repo[test]), prev, figs / 'phase4_smoke_per_repo.png')
+    plot_pr_curves({'stand-in XGBoost': (y, s)}, figs / 'phase4_smoke_pr.png')
+    plot_calibration(y, s, figs / 'phase4_smoke_calibration.png')
+    plot_per_repo(per_repo_ap(y, s, repo), pd.Series(y).groupby(repo).mean(), figs / 'phase4_smoke_per_repo.png')
     (RESULTS / 'phase4_smoke.json').write_text(json.dumps(report, indent=2))
     print(json.dumps(report, indent=2))
